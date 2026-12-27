@@ -1,0 +1,18 @@
+% ==============================================================================
+% FRONTMATTER: ABSTRACT.TEX
+% Tóm tắt báo cáo học phần và từ khóa nghiên cứu (Keywords).
+% ==============================================================================
+
+\chapter*{TÓM TẮT BÁO CÁO}
+\addcontentsline{toc}{chapter}{TÓM TẮT BÁO CÁO}
+
+Báo cáo học phần \textbf{\course} với đề tài \textbf{``\reporttitle''} nghiên cứu bài toán phân đoạn ngữ nghĩa khuyết tật bề mặt thép cán trên bộ dữ liệu Severstal, gồm 12.568 ảnh có nhãn với bốn loại khuyết tật. Bài toán có hai khó khăn chính: dữ liệu mất cân bằng nặng (lớp hiếm nhất chỉ chiếm khoảng 0,013\% số điểm ảnh) và nhiều vết lỗi nhỏ, mảnh, dễ nhầm với kết cấu bề mặt.
+
+Đề tài đề xuất mô hình \textbf{MAIN: YOLO11s + Swin-Tiny + SE}, trong đó backbone CNN YOLO11s và nhánh Vision Transformer Swin-Tiny chạy song song, đặc trưng hai nhánh được hợp nhất ở bốn tỷ lệ bằng khối hợp nhất có cơ chế chú ý kênh SE, sau đó đi qua neck kiểu YOLO và đầu phân đoạn dày đặc. Mô hình được so sánh với hai mô hình đối chứng đã huấn luyện trong cùng điều kiện dữ liệu và đánh giá: YOLO11s thuần CNN (B1) và SegFormer-B0 thuần Transformer (B2). Toàn bộ quá trình huấn luyện được thực hiện trên Kaggle với GPU Tesla T4.
+
+Trên tập kiểm thử 1.885 ảnh, MAIN đạt mIoU trung bình bốn lớp lỗi 0,5525 và Macro Dice 0,7069 (0,5707 và 0,7227 khi dùng TTA lật ảnh), cao nhất trong ba mô hình, hơn YOLO11s 0,0147 và hơn SegFormer-B0 0,0110 mIoU. Mức cải thiện rõ nhất ở lớp lỗi hiếm Class 2 (IoU tăng từ 0,431 lên 0,488 so với YOLO11s). Đổi lại, MAIN có 36,4 triệu tham số và chậm hơn khoảng 2 lần so với hai mô hình đối chứng, nhưng vẫn đạt khoảng 34 ảnh mỗi giây trên GPU T4. Giá trị mIoU tuyệt đối ở mức trung bình chủ yếu do đặc thù của bộ dữ liệu: lỗi nhỏ và hiếm, nhãn được vẽ thô và ảnh phải thu nhỏ khi huấn luyện. Mô hình đã được đóng gói thành ứng dụng web Streamlit chạy được trên CPU, hỗ trợ phát hiện, thống kê, đo kích thước và phóng to từng vùng lỗi, và so sánh kết quả của nhiều mô hình trên cùng một ảnh.
+
+\vspace{1.0cm}
+\noindent\textbf{Từ khóa:} Phát hiện khuyết tật bề mặt, Phân đoạn ngữ nghĩa, YOLO11, Swin Transformer, Squeeze-and-Excitation, Severstal.
+
+\clearpage

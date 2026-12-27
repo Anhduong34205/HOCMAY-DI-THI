@@ -1,0 +1,2 @@
+ModelId,Model,Seed,Class 1 IoU,Class 2 IoU,Class 3 IoU,Class 4 IoU,Class 1 Dice,Class 2 Dice,Class 3 Dice,Class 4 Dice,Background IoU,Class 1 Precision,Class 1 Recall,Class 1 F1,Class 2 Precision,Class 2 Recall,Class 2 F1,Class 3 Precision,Class 3 Recall,Class 3 F1,Class 4 Precision,Class 4 Recall,Class 4 F1
+MAIN,MAIN: YOLO11s + Swin-Tiny + SE,42,0.433037,0.487676,0.632189,0.656982,0.604363,0.655621,0.774652,0.792986,0.986145,0.607382,0.601373,0.604363,0.581974,0.750608,0.655621,0.758001,0.79205,0.774652,0.783144,0.803079,0.792986

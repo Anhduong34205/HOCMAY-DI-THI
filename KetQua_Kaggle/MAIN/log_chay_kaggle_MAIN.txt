@@ -1,0 +1,263 @@
+/usr/local/lib/python3.13/dist-packages/nbformat/validator.py:434: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.
+  _validate(nbdict, ref, version, version_minor, relax_add_props)
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+0.00s - Debugger warning: It seems that frozen modules are being used, which may
+0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+0.00s - to python to disable frozen modules.
+0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+=== CẤU HÌNH THÍ NGHIỆM: MAIN: YOLO11s + Swin-Tiny + SE ===
+  Python / PyTorch : 3.13.16 / 2.11.0+cu130 (CUDA=13.0)
+  Thiết bị chạy    : cuda (Tesla T4, gpu_count=2, VRAM=14911.69 MB, multi_gpu=True)
+  Seed / Input HW  : 42 / (256, 800) (Native=(256, 1600), fast_tmp_cache=True)
+  Batch / Epochs   : batch_size=16 | max_epochs=20 (min_epochs=10, warmup=2)
+  EarlyStopping    : monitor=val_miou_4class | patience=6 | min_delta=0.0005 | save_last_every=1 | time_budget=11h
+  Loss / Weights   : class_weights=True (power=0.35, max=6.0) | dice_w=0.5
+  Optimizer        : AdamW | lr(new)=0.0003 | lr(backbone)=0.0001 | wd=0.01 | EMA=True (decay=0.999, tau=2000) | TTA_eval=True
+  Pretrained / AMP : policy=require | amp=True | smoke_test=False
+Dataset root     : /kaggle/input/competitions/severstal-steel-defect-detection
+Train images dir : /kaggle/input/competitions/severstal-steel-defect-detection/train_images
+Train CSV path   : /kaggle/input/competitions/severstal-steel-defect-detection/train.csv
+Offline mounts   : ['/kaggle/input/severstal-main-ckpt-ep12']
+Output directory : /kaggle/working/outputs_MAIN
+Tổng số ảnh vật lý trên đĩa : 12,568
+  - Ảnh sạch (không lỗi)    : 5,902
+  - Ảnh có khuyết tật       : 6,666 (trong đó đa lớp lỗi: 427)
+  - Defect Class 1          : 897 ảnh | 3,912,129 defect pixels
+  - Defect Class 2          : 247 ảnh | 834,471 defect pixels
+  - Defect Class 3          : 5,150 ảnh | 131,306,899 defect pixels
+  - Defect Class 4          : 801 ảnh | 27,533,572 defect pixels
+Đã kiểm chứng RLE round-trip và lưu ảnh overlay tại: /kaggle/working/outputs_MAIN/rle_verification.png
+Kết quả kiểm tra chồng lấn pixel : 0 pixel chồng lấn trên 0 ảnh
+Chế độ Target được chọn tự động  : multiclass_5ch_softmax (OUT_CHANNELS = 5)
+Hàm Loss & Suy luận              : 0.50 * CrossEntropyLoss + 0.50 * MulticlassMacroDice(C1..C4) | Softmax + argmax
+SHA-256 SPLIT_HASH         : 7b4572b219ff35d4496b7a2481c3eef1b7be82e2ce45aa9fb3a04331f61143a6
+SHA-256 CONFIG_FINGERPRINT : 6d0e9d2028fbc698257a483f6916b76479deb6d5dbbf0b3861d7651cec4502bc
+  TRAIN: 8,798 ảnh | Clean=4,129, C1=628, C2=173, C3=3,605, C4=561
+  VAL  : 1,885 ảnh | Clean=886, C1=134, C2=37, C3=772, C4=120
+  TEST : 1,885 ảnh | Clean=887, C1=135, C2=37, C3=773, C4=120
+[FastTmpCache] Đã dựng xong cache mmap không mất mát (12,568 ảnh @ 256x800, 9818.8 MB) tại /tmp/severstal_mmap_cache/256x800_12568 trong 65.58s.
+=== KIỂM TRA BATCH & QUY ĐỔI NGÂN SÁCH STEP / EPOCH ===
+  Chế độ đọc dữ liệu              : /tmp lossless np.memmap
+  Sanity batch images H2D         : (16, 3, 256, 800) (dtype=torch.uint8 -> on-device float32 norm)
+  Sanity batch targets shape      : (16, 256, 800) (dtype=torch.int64)
+  DataLoader workers              : num_workers=4 | persistent_workers=False | prefetch_factor=2
+  Số ảnh Train (70%)              : 8,798 ảnh | batch_size = 16
+  Số Steps / 1 Epoch              : 550 steps/epoch (full DataLoader = 550 batches)
+  Ngân sách tối đa (MAX_EPOCHS)   : 20 epochs = 11,000 max optimizer steps
+  LR Warmup                       : 2 epochs (1,100 steps) -> CosineAnnealingLR
+  Ngưỡng mở khóa EarlyStopping    : MIN_EPOCHS = 10 (5,500 steps), patience = 6 epochs, min_delta = 0.0005
+  Tham chiếu Severstal đầy đủ     : ~8,798 ảnh train @ batch_size=16 -> 550 steps/epoch; 20 epochs = 11,000 steps
+Creating new Ultralytics Settings v0.0.8 file ✅ 
+View Ultralytics Settings with 'yolo settings' or at '/root/.config/Ultralytics/settings.json'
+Update Settings with 'yolo settings key=value', i.e. 'yolo settings runs_dir=path/to/dir'. For help see https://docs.ultralytics.com/usage/settings
+[KDownloading https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11s.pt to 'yolo11s.pt': 1% ──────────── 207.5KB/18.4MB 1.9MB/s 0.1s<9.4s[KDownloading https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11s.pt to 'yolo11s.pt': 10% ━─────────── 2.0/18.4MB 17.4MB/s 0.2s<0.9s[KDownloading https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11s.pt to 'yolo11s.pt': 54% ━━━━━━╸───── 10.0/18.4MB 32.9MB/s 0.5s<0.3s[KDownloading https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11s.pt to 'yolo11s.pt': 100% ━━━━━━━━━━━━ 18.4MB 36.6MB/s 0.5s
+Downloading: "https://download.pytorch.org/models/swin_t-704ceda3.pth" to /root/.cache/torch/hub/checkpoints/swin_t-704ceda3.pth
+  0%|          | 0.00/108M [00:00<?, ?B/s]
+  0%|          | 0.00/108M [00:00<?, ?B/s] 15%|█▍        | 16.0M/108M [00:00<00:00, 168MB/s]
+ 15%|█▍        | 16.0M/108M [00:00<00:00, 168MB/s] 32%|███▏      | 34.8M/108M [00:00<00:00, 184MB/s]
+ 32%|███▏      | 34.8M/108M [00:00<00:00, 184MB/s] 49%|████▉     | 53.4M/108M [00:00<00:00, 189MB/s]
+ 49%|████▉     | 53.4M/108M [00:00<00:00, 189MB/s] 69%|██████▉   | 74.6M/108M [00:00<00:00, 202MB/s]
+ 69%|██████▉   | 74.6M/108M [00:00<00:00, 202MB/s] 87%|████████▋ | 93.9M/108M [00:00<00:00, 200MB/s]
+ 87%|████████▋ | 93.9M/108M [00:00<00:00, 200MB/s]100%|██████████| 108M/108M [00:00<00:00, 201MB/s] 
+100%|██████████| 108M/108M [00:00<00:00, 201MB/s] 
+
+
+=== KIỂM TRA KIẾN TRÚC & TENSOR SHAPES: MAIN: YOLO11s + Swin-Tiny + SE (USE_SWIN=True, USE_SE=True) ===
+  Stage 1 (1/ 4): yolo11s.layer2=(2, 128, 64, 200) + swin_t.stage1=(2, 96, 64, 200) -> fusion.stage1=(2, 64, 64, 200)
+  Stage 2 (1/ 8): yolo11s.layer4=(2, 256, 32, 100) + swin_t.stage2=(2, 192, 32, 100) -> fusion.stage2=(2, 128, 32, 100)
+  Stage 3 (1/16): yolo11s.layer6=(2, 256, 16, 50) + swin_t.stage3=(2, 384, 16, 50) -> fusion.stage3=(2, 192, 16, 50)
+  Stage 4 (1/32): yolo11s.layer10=(2, 512, 8, 25) + swin_t.stage4=(2, 768, 8, 25) -> fusion.stage4=(2, 256, 8, 25)
+  Attention sau Fusion : SEBlock(reduction=16)
+  YOLO Neck (PAN)      : P3=(2, 128, 32, 100) | P4=(2, 128, 16, 50) | P5=(2, 256, 8, 25)
+  Output Mask Logits   : (2, 5, 256, 800)
+  Tổng số tham số      : 36,356,427 (trainable=36,356,427)
+  Trạng thái Pretrained: yolo11s:pretrained(hub_cache_or_download); swin_t:pretrained(hub_cache_or_download)
+[MAIN] Train-derived dampened class_weights (BG, C1..C4): [1.0000, 4.1269, 6.0000, 1.2000, 2.0784]
+[MAIN] Đã khôi phục checkpoint phiên trước từ /kaggle/input/severstal-main-ckpt-ep12
+[MAIN] nhóm new_decay         :   3,388,064 tham số | lr=0.0003 | wd=0.01
+[MAIN] nhóm new_no_decay      :       8,561 tham số | lr=0.0003 | wd=0
+[MAIN] nhóm backbone_decay    :  32,856,672 tham số | lr=0.0001 | wd=0.01
+[MAIN] nhóm backbone_no_decay :     103,130 tham số | lr=0.0001 | wd=0
+[MAIN] Resume từ epoch 13/20 (global_step=6600, best_epoch=12, best_val_mIoU4=0.5120)
+[MAIN] Đã kích hoạt nn.DataParallel trên 2 GPUs (global batch_size=16 -> ~8/GPU).
+[MAIN] Đánh giá Val / lưu best bằng: trọng số EMA
+=== BẮT ĐẦU HUẤN LUYỆN MAIN: YOLO11s + Swin-Tiny + SE ===
+  Train images=8,798 | batch_size=16 | 1 epoch=550 steps | max_epochs=20 (11,000 max steps)
+    [MAIN] epoch 13 step 10/550 | 2.66s/step (6 ảnh/s) | chờ dữ liệu 2% | còn ~23.9 phút/epoch, tối đa ~3.2 giờ train
+    [MAIN] epoch 13 step 50/550 | 1.71s/step (9 ảnh/s) | chờ dữ liệu 1% | còn ~14.2 phút/epoch, tối đa ~2.1 giờ train
+    [MAIN] epoch 13 step 100/550 | 1.61s/step (10 ảnh/s) | chờ dữ liệu 1% | còn ~12.1 phút/epoch, tối đa ~1.9 giờ train
+    [MAIN] epoch 13 step 150/550 | 1.57s/step (10 ảnh/s) | chờ dữ liệu 1% | còn ~10.5 phút/epoch, tối đa ~1.9 giờ train
+    [MAIN] epoch 13 step 200/550 | 1.55s/step (10 ảnh/s) | chờ dữ liệu 1% | còn ~9.0 phút/epoch, tối đa ~1.8 giờ train
+    [MAIN] epoch 13 step 250/550 | 1.54s/step (10 ảnh/s) | chờ dữ liệu 1% | còn ~7.7 phút/epoch, tối đa ~1.8 giờ train
+    [MAIN] epoch 13 step 300/550 | 1.53s/step (10 ảnh/s) | chờ dữ liệu 1% | còn ~6.4 phút/epoch, tối đa ~1.7 giờ train
+    [MAIN] epoch 13 step 350/550 | 1.53s/step (10 ảnh/s) | chờ dữ liệu 1% | còn ~5.1 phút/epoch, tối đa ~1.7 giờ train
+    [MAIN] epoch 13 step 400/550 | 1.52s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.8 phút/epoch, tối đa ~1.7 giờ train
+    [MAIN] epoch 13 step 450/550 | 1.52s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~1.7 giờ train
+    [MAIN] epoch 13 step 500/550 | 1.52s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.3 phút/epoch, tối đa ~1.6 giờ train
+    [MAIN] epoch 13 step 550/550 | 1.52s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~1.6 giờ train
+[MAIN][Epoch 13/20 | Step 7,150/11,000]  lr=1.25e-04 | train_loss=0.1721 | val_loss=0.1955 | val_mIoU4=0.5098 | val_Dice=0.6667 | ES=1/6 | 960.7s
+    [RAM] tiến trình+worker=6.23 GB | máy còn trống=24.49/31.35 GB
+    [MAIN] epoch 14 step 10/550 | 1.53s/step (10 ảnh/s) | chờ dữ liệu 4% | còn ~13.8 phút/epoch, tối đa ~1.6 giờ train
+    [MAIN] epoch 14 step 50/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~12.4 phút/epoch, tối đa ~1.6 giờ train
+    [MAIN] epoch 14 step 100/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.2 phút/epoch, tối đa ~1.6 giờ train
+    [MAIN] epoch 14 step 150/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~9.9 phút/epoch, tối đa ~1.5 giờ train
+    [MAIN] epoch 14 step 200/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.7 phút/epoch, tối đa ~1.5 giờ train
+    [MAIN] epoch 14 step 250/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.4 phút/epoch, tối đa ~1.5 giờ train
+    [MAIN] epoch 14 step 300/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.2 phút/epoch, tối đa ~1.5 giờ train
+    [MAIN] epoch 14 step 350/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~1.4 giờ train
+    [MAIN] epoch 14 step 400/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.7 phút/epoch, tối đa ~1.4 giờ train
+    [MAIN] epoch 14 step 450/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~1.4 giờ train
+    [MAIN] epoch 14 step 500/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.2 phút/epoch, tối đa ~1.4 giờ train
+    [MAIN] epoch 14 step 550/550 | 1.49s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~1.4 giờ train
+[MAIN][Epoch 14/20 | Step 7,700/11,000]* lr=9.94e-05 | train_loss=0.1631 | val_loss=0.1919 | val_mIoU4=0.5239 | val_Dice=0.6802 | ES=0/6 | 942.5s
+    [RAM] tiến trình+worker=8.20 GB | máy còn trống=22.45/31.35 GB
+    [MAIN] epoch 15 step 10/550 | 1.58s/step (10 ảnh/s) | chờ dữ liệu 5% | còn ~14.2 phút/epoch, tối đa ~1.4 giờ train
+    [MAIN] epoch 15 step 50/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~12.6 phút/epoch, tối đa ~1.4 giờ train
+    [MAIN] epoch 15 step 100/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.3 phút/epoch, tối đa ~1.3 giờ train
+    [MAIN] epoch 15 step 150/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~10.0 phút/epoch, tối đa ~1.3 giờ train
+    [MAIN] epoch 15 step 200/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.7 phút/epoch, tối đa ~1.3 giờ train
+    [MAIN] epoch 15 step 250/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.5 phút/epoch, tối đa ~1.3 giờ train
+    [MAIN] epoch 15 step 300/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.2 phút/epoch, tối đa ~1.2 giờ train
+    [MAIN] epoch 15 step 350/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~1.2 giờ train
+    [MAIN] epoch 15 step 400/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.7 phút/epoch, tối đa ~1.2 giờ train
+    [MAIN] epoch 15 step 450/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~1.2 giờ train
+    [MAIN] epoch 15 step 500/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.2 phút/epoch, tối đa ~1.2 giờ train
+    [MAIN] epoch 15 step 550/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~1.1 giờ train
+[MAIN][Epoch 15/20 | Step 8,250/11,000]* lr=7.58e-05 | train_loss=0.1564 | val_loss=0.1906 | val_mIoU4=0.5285 | val_Dice=0.6841 | ES=0/6 | 945.7s
+    [RAM] tiến trình+worker=10.28 GB | máy còn trống=20.38/31.35 GB
+    [MAIN] epoch 16 step 10/550 | 1.57s/step (10 ảnh/s) | chờ dữ liệu 6% | còn ~14.1 phút/epoch, tối đa ~1.2 giờ train
+    [MAIN] epoch 16 step 50/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 2% | còn ~12.6 phút/epoch, tối đa ~1.1 giờ train
+    [MAIN] epoch 16 step 100/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.3 phút/epoch, tối đa ~1.1 giờ train
+    [MAIN] epoch 16 step 150/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~10.0 phút/epoch, tối đa ~1.1 giờ train
+    [MAIN] epoch 16 step 200/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.8 phút/epoch, tối đa ~1.1 giờ train
+    [MAIN] epoch 16 step 250/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.5 phút/epoch, tối đa ~1.0 giờ train
+    [MAIN] epoch 16 step 300/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.3 phút/epoch, tối đa ~1.0 giờ train
+    [MAIN] epoch 16 step 350/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~1.0 giờ train
+    [MAIN] epoch 16 step 400/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.8 phút/epoch, tối đa ~1.0 giờ train
+    [MAIN] epoch 16 step 450/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~1.0 giờ train
+    [MAIN] epoch 16 step 500/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.3 phút/epoch, tối đa ~0.9 giờ train
+    [MAIN] epoch 16 step 550/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~0.9 giờ train
+[MAIN][Epoch 16/20 | Step 8,800/11,000]  lr=5.44e-05 | train_loss=0.1481 | val_loss=0.1917 | val_mIoU4=0.5245 | val_Dice=0.6808 | ES=1/6 | 949.9s
+    [RAM] tiến trình+worker=12.36 GB | máy còn trống=18.28/31.35 GB
+    [MAIN] epoch 17 step 10/550 | 1.58s/step (10 ảnh/s) | chờ dữ liệu 6% | còn ~14.2 phút/epoch, tối đa ~1.0 giờ train
+    [MAIN] epoch 17 step 50/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 2% | còn ~12.6 phút/epoch, tối đa ~0.9 giờ train
+    [MAIN] epoch 17 step 100/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.3 phút/epoch, tối đa ~0.9 giờ train
+    [MAIN] epoch 17 step 150/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~10.0 phút/epoch, tối đa ~0.9 giờ train
+    [MAIN] epoch 17 step 200/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.8 phút/epoch, tối đa ~0.8 giờ train
+    [MAIN] epoch 17 step 250/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.5 phút/epoch, tối đa ~0.8 giờ train
+    [MAIN] epoch 17 step 300/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.3 phút/epoch, tối đa ~0.8 giờ train
+    [MAIN] epoch 17 step 350/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~0.8 giờ train
+    [MAIN] epoch 17 step 400/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.8 phút/epoch, tối đa ~0.8 giờ train
+    [MAIN] epoch 17 step 450/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~0.7 giờ train
+    [MAIN] epoch 17 step 500/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.3 phút/epoch, tối đa ~0.7 giờ train
+    [MAIN] epoch 17 step 550/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~0.7 giờ train
+[MAIN][Epoch 17/20 | Step 9,350/11,000]  lr=3.60e-05 | train_loss=0.1446 | val_loss=0.1903 | val_mIoU4=0.5277 | val_Dice=0.6827 | ES=2/6 | 951.9s
+    [RAM] tiến trình+worker=14.44 GB | máy còn trống=16.20/31.35 GB
+    [MAIN] epoch 18 step 10/550 | 1.60s/step (10 ảnh/s) | chờ dữ liệu 7% | còn ~14.4 phút/epoch, tối đa ~0.7 giờ train
+    [MAIN] epoch 18 step 50/550 | 1.52s/step (11 ảnh/s) | chờ dữ liệu 2% | còn ~12.7 phút/epoch, tối đa ~0.7 giờ train
+    [MAIN] epoch 18 step 100/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.3 phút/epoch, tối đa ~0.7 giờ train
+    [MAIN] epoch 18 step 150/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~10.1 phút/epoch, tối đa ~0.6 giờ train
+    [MAIN] epoch 18 step 200/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.8 phút/epoch, tối đa ~0.6 giờ train
+    [MAIN] epoch 18 step 250/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.5 phút/epoch, tối đa ~0.6 giờ train
+    [MAIN] epoch 18 step 300/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.3 phút/epoch, tối đa ~0.6 giờ train
+    [MAIN] epoch 18 step 350/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~0.5 giờ train
+    [MAIN] epoch 18 step 400/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.8 phút/epoch, tối đa ~0.5 giờ train
+    [MAIN] epoch 18 step 450/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~0.5 giờ train
+    [MAIN] epoch 18 step 500/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.3 phút/epoch, tối đa ~0.5 giờ train
+    [MAIN] epoch 18 step 550/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~0.5 giờ train
+[MAIN][Epoch 18/20 | Step 9,900/11,000]  lr=2.10e-05 | train_loss=0.1397 | val_loss=0.1910 | val_mIoU4=0.5223 | val_Dice=0.6776 | ES=3/6 | 951.5s
+    [RAM] tiến trình+worker=16.33 GB | máy còn trống=14.12/31.35 GB
+    [MAIN] epoch 19 step 10/550 | 1.61s/step (10 ảnh/s) | chờ dữ liệu 7% | còn ~14.5 phút/epoch, tối đa ~0.5 giờ train
+    [MAIN] epoch 19 step 50/550 | 1.52s/step (11 ảnh/s) | chờ dữ liệu 2% | còn ~12.6 phút/epoch, tối đa ~0.4 giờ train
+    [MAIN] epoch 19 step 100/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.3 phút/epoch, tối đa ~0.4 giờ train
+    [MAIN] epoch 19 step 150/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~10.0 phút/epoch, tối đa ~0.4 giờ train
+    [MAIN] epoch 19 step 200/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.8 phút/epoch, tối đa ~0.4 giờ train
+    [MAIN] epoch 19 step 250/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.5 phút/epoch, tối đa ~0.4 giờ train
+    [MAIN] epoch 19 step 300/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.3 phút/epoch, tối đa ~0.3 giờ train
+    [MAIN] epoch 19 step 350/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~0.3 giờ train
+    [MAIN] epoch 19 step 400/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.8 phút/epoch, tối đa ~0.3 giờ train
+    [MAIN] epoch 19 step 450/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~0.3 giờ train
+    [MAIN] epoch 19 step 500/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.3 phút/epoch, tối đa ~0.3 giờ train
+    [MAIN] epoch 19 step 550/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~0.2 giờ train
+[MAIN][Epoch 19/20 | Step 10,450/11,000]  lr=1.00e-05 | train_loss=0.1385 | val_loss=0.1898 | val_mIoU4=0.5260 | val_Dice=0.6813 | ES=4/6 | 949.1s
+    [RAM] tiến trình+worker=18.39 GB | máy còn trống=12.06/31.35 GB
+    [MAIN] epoch 20 step 10/550 | 1.62s/step (10 ảnh/s) | chờ dữ liệu 9% | còn ~14.6 phút/epoch, tối đa ~0.2 giờ train
+    [MAIN] epoch 20 step 50/550 | 1.51s/step (11 ảnh/s) | chờ dữ liệu 2% | còn ~12.6 phút/epoch, tối đa ~0.2 giờ train
+    [MAIN] epoch 20 step 100/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~11.3 phút/epoch, tối đa ~0.2 giờ train
+    [MAIN] epoch 20 step 150/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~10.0 phút/epoch, tối đa ~0.2 giờ train
+    [MAIN] epoch 20 step 200/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~8.8 phút/epoch, tối đa ~0.1 giờ train
+    [MAIN] epoch 20 step 250/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~7.5 phút/epoch, tối đa ~0.1 giờ train
+    [MAIN] epoch 20 step 300/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~6.2 phút/epoch, tối đa ~0.1 giờ train
+    [MAIN] epoch 20 step 350/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~5.0 phút/epoch, tối đa ~0.1 giờ train
+    [MAIN] epoch 20 step 400/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~3.7 phút/epoch, tối đa ~0.1 giờ train
+    [MAIN] epoch 20 step 450/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~2.5 phút/epoch, tối đa ~0.0 giờ train
+    [MAIN] epoch 20 step 500/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~1.2 phút/epoch, tối đa ~0.0 giờ train
+    [MAIN] epoch 20 step 550/550 | 1.50s/step (11 ảnh/s) | chờ dữ liệu 1% | còn ~0.0 phút/epoch, tối đa ~0.0 giờ train
+[MAIN][Epoch 20/20 | Step 11,000/11,000]  lr=3.27e-06 | train_loss=0.1371 | val_loss=0.1901 | val_mIoU4=0.5253 | val_Dice=0.6805 | ES=5/6 | 951.3s
+    [RAM] tiến trình+worker=20.24 GB | máy còn trống=10.01/31.35 GB
+Hoàn tất pha huấn luyện MAIN: best_epoch=15 (step=8,250), total_epochs=20 (total_steps=11,000), curves=/kaggle/working/outputs_MAIN/figures_MAIN/learning_curves_MAIN.png
+=== KẾT QUẢ ĐÁNH GIÁ TRÊN TẬP TEST NỘI BỘ ĐÃ KHÓA: MAIN: YOLO11s + Swin-Tiny + SE ===
+  mIoU-4class (CHÍNH) : 0.5525
+  mIoU-5class (+BG)   : 0.6392
+  Macro Dice (4 lớp)  : 0.7069
+  Macro Precision     : 0.6826
+  Macro Recall        : 0.7368
+  Macro F1            : 0.7069
+  Pixel Accuracy (phụ): 0.9863
+  --- Phân rã từng lớp (Test nội bộ) ---
+  Background | IoU=0.9861     | Dice=0.9930     | P=0.9937 R=0.9924 F1=0.9930 | GT_px=374,538,955
+  Class 1    | IoU=0.4330     | Dice=0.6044     | P=0.6074 R=0.6014 F1=0.6044 | GT_px=311,537
+  Class 2    | IoU=0.4877     | Dice=0.6556     | P=0.5820 R=0.7506 F1=0.6556 | GT_px=50,952
+  Class 3    | IoU=0.6322     | Dice=0.7747     | P=0.7580 R=0.7921 F1=0.7747 | GT_px=9,237,798
+  Class 4    | IoU=0.6570     | Dice=0.7930     | P=0.7831 R=0.8031 F1=0.7930 | GT_px=1,908,758
+  --- Báo cáo THÊM: Test với TTA lật ngang/dọc (4 lượt suy luận/ảnh, chậm hơn ~4 lần) ---
+  mIoU-4class         : 0.5707 (không TTA: 0.5525, chênh +0.0182)
+  Macro Dice          : 0.7227 (không TTA: 0.7069, chênh +0.0157)
+  Macro Precision     : 0.7035 (không TTA: 0.6826, chênh +0.0209)
+  Macro Recall        : 0.7459 (không TTA: 0.7368, chênh +0.0092)
+=== HIỆU NĂNG PHẦN CỨNG: MAIN: YOLO11s + Swin-Tiny + SE ===
+  Thiết bị đo          : Tesla T4 (batch_size=1, input=(256, 800), AMP=True)
+  Latency trung bình   : 29.74 ms/ảnh (median=29.34 ms, p95=31.52 ms)
+  Thông lượng (FPS)    : 33.62 FPS
+  Số tham số (Params)  : 36,356,427 (trainable=36,356,427)
+  Dung lượng best ckpt : 139.20 MB
+  Peak GPU Memory      : 269.12 MB
+=== ĐÃ XUẤT TRỌN BỘ KẾT QUẢ CỦA MAIN TẠI /kaggle/working/outputs_MAIN ===
+  1. Checkpoint tốt nhất : best_MAIN.pt (139.20 MB)
+  2. File gộp sang 05    : result_MAIN.json, metrics_MAIN.csv, per_class_MAIN.csv, history_MAIN.csv
+  3. Ảnh trực quan (7 panels) : /kaggle/working/outputs_MAIN/figures_MAIN
+  -> Trên Kaggle: Gắn Output của Notebook này vào '05_compare_MAIN_vs_benchmarks.ipynb' qua nút 'Add Input -> Notebook Output'.
+  -> Trên máy cá nhân: Copy thư mục outputs_MAIN vào thư mục 'outputs/' rồi chạy '05_compare_MAIN_vs_benchmarks.ipynb'.
+========================================================================================
+ĐÃ XUẤT MÔ HÌNH MAIN ĐỂ DÙNG CHO WEB / NHẬN DIỆN ẢNH THẬT
+========================================================================================
+  1. model_MAIN_torchscript.pt            139.96 MB  <- DÙNG FILE NÀY CHO WEB (torch.jit.load, không cần code mô hình)
+  2. model_MAIN.pt                        139.20 MB  (trọng số + cấu hình, cần code kiến trúc Mục 8 để nạp)
+  3. model_MAIN_config.json                 0.00 MB  (kích thước đầu vào, chuẩn hóa, bảng màu, chỉ số test)
+  Kiểm tra TorchScript: khớp 100.0000% điểm ảnh, sai khác logits tối đa 4.05e-06
+  Test mIoU-4class = 0.5525 | Thư mục: /kaggle/working
+----------------------------------------------------------------------------------------
+CÁCH TẢI VỀ: Kaggle -> cột phải 'Output' (/kaggle/working) -> dấu ba chấm cạnh tên file -> Download.
+Nếu chạy bằng 'Save & Run All (Commit)': mở trang Notebook -> tab 'Output' -> tải file.
+========================================================================================
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+[NbConvertApp] Writing 3876341 bytes to __notebook__.ipynb
+[NbConvertApp] Converting notebook __notebook__.ipynb to html
+[NbConvertApp] Support files will be in __results___files/
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Making directory __results___files
+[NbConvertApp] Writing 1168466 bytes to __results__.html

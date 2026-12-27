@@ -1,0 +1,21 @@
+KET QUA CHAY TREN KAGGLE (GPU Tesla T4, seed 42)
+
+MAIN/      : YOLO11s + Swin-Tiny + SE (mo hinh de xuat) - notebook "Severstal MAIN resume", 20 epoch
+B1/        : YOLO11s CNN - notebook "Severstal B1 YOLO11s CNN", 20 epoch
+B2/        : SegFormer-B0 - notebook da chay, co san output (bang ket qua, bieu do)
+notebooks/ : ma nguon notebook MAIN va B1 tai ve tu Kaggle
+
+Trong moi thu muc MAIN, B1:
+  metrics_*.csv         : chi so tong hop tren tap kiem thu (mIoU, Dice, Precision, Recall, toc do, so tham so)
+  per_class_*.csv       : IoU, Dice theo tung lop
+  history_*.csv         : lich su huan luyen theo epoch
+  result_*.json         : toan bo ket qua chi tiet
+  figures_*/            : duong cong huan luyen va anh du doan mau
+  splits_seed42.*       : danh sach anh train/val/test
+  overlap_report.json   : kiem tra khong trung anh giua cac tap
+  rle_verification.png  : kiem tra giai ma nhan RLE
+  log_chay_kaggle_*.txt : nhat ky chay tren Kaggle
+  model_*_config.json   : cau hinh mo hinh
+
+File mo hinh dung cho ung dung nam trong App/models.
+Cac checkpoint huan luyen (.pt, rat nang) khong dua vao goi nay.

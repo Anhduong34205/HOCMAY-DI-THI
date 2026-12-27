@@ -1,0 +1,33 @@
+HUONG DAN CHAY UNG DUNG PHAT HIEN KHUYET TAT BE MAT THEP
+(YOLO11s + Swin-Tiny, de tai hoc phan Hoc may)
+
+NOI DUNG GOI
+  BaoCao/BaoCao_YOLO_ViT.pdf   : bao cao ban in (69 trang)
+  BaoCao/latex/                : ma nguon LaTeX cua bao cao (XeLaTeX)
+  App/                         : ung dung web, da kem san 3 mo hinh (MAIN, B1, B2)
+
+CAN CO
+  - Windows, Python 3.10 tro len (khi cai nho tich "Add Python to PATH")
+  - Khong can GPU, chay duoc tren CPU
+
+CACH CHAY
+  1. Giai nen toan bo file zip.
+  2. Mo thu muc App, bam vao thanh dia chi, go cmd roi Enter.
+  3. Cai thu vien (chi can lam 1 lan, mat vai phut vi torch kha nang):
+         pip install -r requirements.txt
+  4. Nhap dup file chay_app.bat
+     (hoac go: python -m streamlit run app.py)
+  5. Trinh duyet tu mo http://localhost:8501
+     Lan dau mo se mat khoang 10-30 giay de nap mo hinh.
+
+SU DUNG
+  - Chon mo hinh o thanh ben trai (MAIN la mo hinh de xuat).
+  - Chon anh mau co san hoac tai anh len, bam "Phan tich anh nay".
+  - Ket qua: anh co khung + ten loi + do tin cay, anh phong to tung vung loi,
+    bang chieu dai/chieu rong (don vi diem anh), nut tai PNG/JSON/CSV.
+  - The "So sanh mo hinh" chay ca 3 mo hinh tren cung mot anh.
+
+LOI THUONG GAP
+  - "python khong duoc nhan dien": cai lai Python va tich "Add Python to PATH".
+  - "No module named ...": chay lai buoc 3.
+  - Cong 8501 bi chiem: python -m streamlit run app.py --server.port 8502

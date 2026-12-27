@@ -1,0 +1,11 @@
+% ==============================================================================
+% KẾT LUẬN (tóm tắt ngắn toàn bộ báo cáo)
+% ==============================================================================
+
+\chapter*{KẾT LUẬN}
+\addcontentsline{toc}{chapter}{KẾT LUẬN}
+\markboth{KẾT LUẬN}{KẾT LUẬN}
+
+Đề tài đã xây dựng mô hình MAIN kết hợp YOLO11s và Swin-Tiny để phân đoạn khuyết tật bề mặt thép trên bộ dữ liệu Severstal, cùng hai mô hình so sánh YOLO11s và SegFormer-B0 trong cùng điều kiện. Trên tập kiểm thử, MAIN đạt mIoU 0,5525 và Macro Dice 0,7069, cao nhất trong ba mô hình, cải thiện rõ nhất ở lớp lỗi hiếm Class 2, và vẫn đạt khoảng 34 ảnh mỗi giây trên GPU T4.
+
+Mô hình đã được đóng gói thành ứng dụng web chạy trên CPU, có thể khoanh vùng, phân loại, đo kích thước và phóng to từng vùng lỗi. Hạn chế và hướng phát triển được trình bày ở Mục~\ref{sec:c3_6} và Mục~\ref{sec:c3_7}.

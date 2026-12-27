@@ -1,0 +1,112 @@
+{
+  "format_version": "severstal_web_model_v1",
+  "model_id": "MAIN",
+  "display_name": "MAIN: YOLO11s + Swin-Tiny + SE",
+  "role": "Proposed Main Model",
+  "paradigm_group": "Hybrid",
+  "has_se": "Có (SEBlock reduction=16 tại 4 tầng 1/4..1/32)",
+  "is_main_model": true,
+  "architecture": {
+    "class_name": "HybridYOLOSwinSeg",
+    "yolo_variant": "yolo11s",
+    "use_swin": true,
+    "use_se": true,
+    "se_reduction": 16,
+    "out_channels": 5
+  },
+  "target_mode": "multiclass_5ch_softmax",
+  "out_channels": 5,
+  "decision_policy": {
+    "kind": "argmax_5ch"
+  },
+  "input_hw": [
+    256,
+    800
+  ],
+  "native_hw": [
+    256,
+    1600
+  ],
+  "preprocess": "cv2.imread BGR -> RGB -> cv2.resize(INTER_LINEAR) về input_hw -> /255 -> chuẩn hóa ImageNet -> NCHW float32",
+  "postprocess": "argmax theo kênh (0 = nền, 1..4 = Class 1..4) -> phóng mask về kích thước ảnh gốc bằng INTER_NEAREST",
+  "imagenet_mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "imagenet_std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "class_names": [
+    "Background",
+    "Class 1",
+    "Class 2",
+    "Class 3",
+    "Class 4"
+  ],
+  "defect_class_ids": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "defect_class_names": [
+    "Class 1",
+    "Class 2",
+    "Class 3",
+    "Class 4"
+  ],
+  "defect_palette_rgb": [
+    [
+      235,
+      77,
+      75
+    ],
+    [
+      249,
+      202,
+      36
+    ],
+    [
+      46,
+      204,
+      113
+    ],
+    [
+      52,
+      152,
+      219
+    ]
+  ],
+  "metrics_summary": {
+    "seed": 42,
+    "best_epoch": 15,
+    "best_global_step": 8250,
+    "val_miou_4class": 0.5285145979300322,
+    "test_miou_4class": 0.5524709826307517,
+    "test_miou_4class_tta_flip4": 0.5706871748720037,
+    "test_dice_macro_4class": 0.7069054473306453,
+    "test_precision_macro_4class": 0.6826253793653624,
+    "test_recall_macro_4class": 0.7367776475004222,
+    "test_f1_macro_4class": 0.7069053975387986,
+    "test_pixel_accuracy": 0.986316722272878,
+    "test_per_class_iou": [
+      0.43303701443687853,
+      0.48767580939265265,
+      0.6321890574302044,
+      0.6569820492632711
+    ],
+    "test_per_class_dice": [
+      0.6043626369372508,
+      0.6556210786162444,
+      0.7746517531805448,
+      0.7929863205885411
+    ],
+    "latency_mean_ms": 29.739782969999993,
+    "latency_median_ms": 29.33589,
+    "fps_mean": 33.624993195436225,
+    "total_params": 36356427
+  }
+}

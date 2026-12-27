@@ -1,0 +1,2 @@
+ModelId,Model,Role,HasSE,IsMain,Seed,Pretrained,StepsPerEpoch,BestEpoch,BestStep,EpochsCompleted,TotalSteps,StoppedEarly,mIoU-4class,mIoU-5class,Dice-macro,Precision-macro,Recall-macro,F1-macro,Pixel Acc,Latency ms,Latency median ms,FPS,Params,Size MB,Peak VRAM MB,Train Time s
+B1,B1: YOLO11s-CNN Segmentation,CNN Baseline,Không áp dụng,False,42,yolo11s:pretrained(hub_cache_or_download),550,18,9900,20,11000,False,0.537773,0.62752,0.692931,0.671662,0.726432,0.692931,0.986641,14.1365,13.7647,70.7387,8520997,32.7378,148.3,13445.79

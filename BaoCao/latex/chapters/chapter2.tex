@@ -1,0 +1,489 @@
+% ==============================================================================
+% CHƯƠNG 2: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG
+% Hình minh họa dữ liệu được cắt từ ảnh thật của bộ Severstal; sơ đồ do nhóm vẽ.
+% Mọi số liệu dữ liệu lấy từ lần quét toàn bộ 12.568 ảnh trong notebook huấn luyện.
+% (Bản rút gọn; bản đầy đủ lưu ở thư mục bao-cao-latex_ban_day_du_107trang.)
+% ==============================================================================
+
+\chapter{PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}
+\label{chap:thietke}
+
+Chương này phân tích bài toán và bộ dữ liệu Severstal, từ đó thiết kế quy trình xử lý dữ liệu, mô hình đề xuất YOLO11s kết hợp Swin-Tiny, hai mô hình so sánh và ứng dụng minh họa. Các lựa chọn thiết kế đều xuất phát từ đặc điểm của dữ liệu đã phân tích ở \cref{sec:c2_2}.
+
+% ------------------------------------------------------------------------------
+% 2.1
+\section{Phân tích bài toán}
+\label{sec:c2_1}
+
+Trong dây chuyền cán thép, camera chụp liên tục bề mặt tấm thép dưới dạng các dải ảnh xám có kích thước $256\times1600$ điểm ảnh. Nhiệm vụ của hệ thống là chỉ ra \textit{vị trí} và \textit{loại} khuyết tật trên từng ảnh. Vì nhãn của bộ dữ liệu được cung cấp ở mức điểm ảnh, bài toán được phát biểu dưới dạng \textbf{phân đoạn ngữ nghĩa} (semantic segmentation) với $K = 5$ lớp: lớp nền (không lỗi) và bốn lớp khuyết tật Class 1 đến Class 4.
+
+Gọi ảnh đầu vào là $\mathbf{x} \in [0,255]^{3\times H\times W}$ và mask nhãn là $\mathbf{y} \in \{0,1,2,3,4\}^{H\times W}$, trong đó $y_{u,v}=0$ nếu điểm ảnh $(u,v)$ thuộc nền và $y_{u,v}=c$ nếu điểm ảnh thuộc lớp khuyết tật thứ $c$. Mô hình phân đoạn $f_\theta$ ánh xạ ảnh thành bản đồ điểm số (logits) cho từng lớp:
+\begin{equation}
+    \mathbf{z} = f_\theta(\mathbf{x}) \in \mathbb{R}^{K\times H\times W}, \qquad
+    p_{k,u,v} = \frac{\exp(z_{k,u,v})}{\sum_{j=0}^{K-1}\exp(z_{j,u,v})},
+    \label{eq:c2_softmax}
+\end{equation}
+và nhãn dự đoán cho mỗi điểm ảnh là lớp có xác suất lớn nhất:
+\begin{equation}
+    \hat{y}_{u,v} = \argmax_{k\in\{0,\dots,4\}} \, p_{k,u,v}.
+    \label{eq:c2_argmax}
+\end{equation}
+Mục tiêu huấn luyện là tìm tham số $\theta$ sao cho mask dự đoán $\hat{\mathbf{y}}$ khớp với mask nhãn $\mathbf{y}$ nhiều nhất, được đo bằng chỉ số mIoU trên bốn lớp khuyết tật.
+
+Nhóm chọn phân đoạn ngữ nghĩa thay vì phát hiện đối tượng bằng hộp bao vì nhãn gốc là mask điểm ảnh nên dùng trực tiếp được; nhiều khuyết tật có hình dạng dài, mảnh hoặc loang lổ khiến hộp bao chứa phần lớn là bề mặt bình thường; và mask cho phép tính diện tích vùng lỗi, thông tin hữu ích khi đánh giá mức độ nghiêm trọng của tấm thép. Bài toán có năm khó khăn chính: mất cân bằng nghiêm trọng (điểm ảnh lỗi chỉ chiếm khoảng 3,18\% tổng số điểm ảnh, riêng Class 2 chỉ có 247 ảnh và chiếm 0,51\% số điểm ảnh lỗi, \cref{subsec:c2_2_3}); nhiều khuyết tật nhỏ và mảnh dễ biến mất khi ảnh bị thu nhỏ; ảnh rất dài và hẹp với tỷ lệ cạnh $1600:256 = 6{,}25$, khác xa ảnh vuông mà các mạng huấn luyện trước thường dùng; điều kiện chụp thay đổi với độ sáng không đều, vùng phản xạ mạnh và vùng tối ở mép tấm thép; và ranh giới lớp không rõ ở một số vùng lỗi diện rộng.
+
+Hệ thống gồm phần huấn luyện, đánh giá mô hình chạy trên Kaggle và phần ứng dụng minh họa chạy trên máy cá nhân. Về chức năng, hệ thống phải nạp và kiểm tra dữ liệu, huấn luyện mô hình đề xuất và hai mô hình so sánh trên cùng một cách chia dữ liệu, đánh giá bằng mIoU, Dice, Precision, Recall và tốc độ suy luận, phân đoạn ảnh mới thành mask năm lớp, thống kê vùng lỗi và xuất kết quả. Về phi chức năng, việc huấn luyện phải vừa với Kaggle (2 GPU Tesla T4, khoảng 12 giờ mỗi phiên) và chạy tiếp được khi bị ngắt, kết quả phải tái lập được (seed 42), và mô hình xuất ra chạy được trên CPU, không phụ thuộc thư viện huấn luyện.
+
+% ------------------------------------------------------------------------------
+% 2.2
+\section{Phân tích bộ dữ liệu Severstal}
+\label{sec:c2_2}
+
+% 2.2.1
+\subsection{Nguồn gốc và cấu trúc dữ liệu}
+\label{subsec:c2_2_1}
+
+Bộ dữ liệu được công bố trong cuộc thi \textit{Severstal: Steel Defect Detection} trên Kaggle năm 2019 bởi Severstal, một trong những công ty thép lớn của Nga \cite{severstal2019}. Bộ dữ liệu gồm các thành phần sau:
+\begin{itemize}
+    \item \texttt{train\_images/}: 12.568 ảnh JPG kích thước $1600\times256$ điểm ảnh. Ảnh chụp bằng camera đơn sắc nhưng được lưu ở dạng ba kênh màu giống nhau.
+    \item \texttt{train.csv}: file nhãn gồm ba cột \texttt{ImageId}, \texttt{ClassId} và \texttt{EncodedPixels}. Mỗi dòng mô tả vùng lỗi của \textit{một lớp} trên \textit{một ảnh}. File chỉ chứa các cặp (ảnh, lớp) có lỗi, tổng cộng 7.095 dòng.
+    \item \texttt{test\_images/}: ảnh dùng để chấm điểm trên bảng xếp hạng của cuộc thi, không kèm nhãn.
+\end{itemize}
+
+Một điểm cần lưu ý là \textbf{ảnh không có lỗi không xuất hiện trong file nhãn} \texttt{train.csv}. Nếu chỉ lập danh sách ảnh từ file nhãn, toàn bộ 5.902 ảnh bình thường sẽ bị bỏ sót và mô hình sẽ không học được cách nhận biết tấm thép không lỗi. Vì vậy, nhóm quét toàn bộ file ảnh có thật trong thư mục rồi mới ghép nhãn vào (\cref{subsec:c2_3_1}). \Cref{fig:c2_raw_samples} cho thấy sự đa dạng của ảnh gốc: có ảnh sáng đều, có ảnh chứa vùng phản xạ mạnh và có ảnh mà phần lớn diện tích là vùng tối nằm ngoài mép tấm thép.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_raw_samples.jpg}{Một số ảnh gốc tiêu biểu trong bộ dữ liệu}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_raw_samples}
+
+% 2.2.2
+\subsection{Bốn lớp khuyết tật và nhãn RLE}
+\label{subsec:c2_2_2}
+
+Ban tổ chức cuộc thi không công bố tên gọi của các loại khuyết tật, chỉ đánh số từ 1 đến 4. Báo cáo giữ nguyên cách gọi Class 1 đến Class 4, không tự gán tên cho từng loại, và chỉ mô tả các đặc điểm \textit{quan sát được} trên ảnh có nhãn. \Cref{fig:c2_class_samples} cho cái nhìn tổng quan về bốn lớp ở độ phân giải gốc $256\times1600$.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_class_samples.jpg}{Ảnh có mask nhãn của bốn lớp khuyết tật}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_class_samples}
+
+Mỗi lớp lỗi xuất hiện dưới nhiều hình thái khác nhau. Để làm rõ mức độ khó của bài toán, nhóm chọn từ bộ dữ liệu một số trường hợp tiêu biểu cho từng lớp, trình bày trong \cref{fig:c2_cases_c1,fig:c2_cases_c2,fig:c2_cases_c3,fig:c2_cases_c4,fig:c2_cases_special}. Trong các hình này, mỗi hàng là một ảnh thật: cột trái là ảnh gốc, cột giữa là ảnh có tô mask nhãn (màu theo lớp, có viền), và với các lỗi nhỏ có thêm cột phóng to vùng nằm trong khung nét đứt. Tất cả ảnh được hiển thị ở độ phân giải $256\times800$, đúng kích thước mô hình nhận vào (\cref{subsec:c2_3_3}).
+
+\paragraph{Class 1: vết nhỏ, rời rạc.} Class 1 có 897 ảnh, trung bình khoảng 4.361 điểm ảnh lỗi mỗi ảnh (khoảng 1,06\% diện tích ảnh). Trên ảnh, lớp này thường gồm các vết nhỏ hình chấm, hình giọt hoặc vết ngắn hơi kéo dài theo chiều dọc, có màu tối hoặc sáng hơn nền một chút. Ba trường hợp thường gặp được minh họa trong \cref{fig:c2_cases_c1}:
+\begin{itemize}
+    \item \textbf{Nhiều vết nhỏ rải rác} trên cùng một ảnh (\cref{fig:c2_cases_c1}a): mỗi vết chỉ vài chục đến vài trăm điểm ảnh, nằm cách xa nhau. Mô hình phải phát hiện đủ từng vết, nếu bỏ sót một vết thì IoU của lớp giảm rõ rệt.
+    \item \textbf{Vết dạng giọt kéo dài} (\cref{fig:c2_cases_c1}b): vết lớn hơn, có ranh giới tương đối rõ, nhưng nằm gần các vết của lớp khác trên cùng ảnh.
+    \item \textbf{Vết nằm sát mép tấm thép} (\cref{fig:c2_cases_c1}c): phần lớn ảnh là vùng tối ngoài mép, vết lỗi chỉ chiếm một phần rất nhỏ trong dải bề mặt thép còn lại.
+\end{itemize}
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_cases_c1.jpg}{Các trường hợp tiêu biểu của Class 1}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_cases_c1}
+
+\paragraph{Class 2: vết mảnh dọc, rất hiếm.} Class 2 là lớp khó nhất của bộ dữ liệu: chỉ có 247 ảnh (khoảng 2\% số ảnh), chiếm 0,51\% số điểm ảnh lỗi, trung bình khoảng 3.378 điểm ảnh mỗi ảnh. Vết lỗi Class 2 thường là một vệt mảnh, hẹp và dài theo chiều dọc ảnh, tức là dọc theo hướng chụp của camera trên dây chuyền (\cref{fig:c2_cases_c2}). Các trường hợp quan sát được gồm:
+\begin{itemize}
+    \item \textbf{Vệt mảnh nối liền với vết Class 1} (\cref{fig:c2_cases_c2}a): vệt Class 2 bắt đầu ngay dưới một vết Class 1. Ranh giới giữa hai lớp trên cùng một vệt là điểm rất dễ nhầm.
+    \item \textbf{Vệt dài nằm trong dải hẹp sát mép} (\cref{fig:c2_cases_c2}b): vệt nằm trong phần bề mặt thép hẹp cạnh vùng tối rộng.
+    \item \textbf{Vệt ngắn, độ tương phản thấp} (\cref{fig:c2_cases_c2}c): vệt chỉ rộng vài điểm ảnh, gần như hòa vào nền, rất khó thấy nếu không phóng to.
+\end{itemize}
+Vì vết rất hẹp theo chiều ngang, Class 2 chịu ảnh hưởng nhiều nhất khi ảnh bị thu nhỏ chiều rộng; đây là lý do nhóm giữ nguyên chiều cao 256 và chỉ giảm chiều rộng hai lần (\cref{subsec:c2_3_3}). Trong ba ví dụ trên, Class 2 đều xuất hiện cùng ảnh với Class 1, cho thấy hai lớp này thường đi kèm nhau.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_cases_c2.jpg}{Các trường hợp tiêu biểu của Class 2}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_cases_c2}
+
+\paragraph{Class 3: lớp phổ biến và đa dạng nhất.} Class 3 có 5.150 ảnh, chiếm hơn 77\% số ảnh có lỗi và 80,27\% số điểm ảnh lỗi. Lớp này có hình thái đa dạng nhất, từ vết cực nhỏ đến mảng phủ gần hết ảnh (\cref{fig:c2_cases_c3}):
+\begin{itemize}
+    \item \textbf{Vạch dọc mảnh} (\cref{fig:c2_cases_c3}a): vạch sáng hẹp, có khi chạy suốt chiều cao ảnh. Trên cùng ảnh có các vạch tương tự nhưng không được gán nhãn, nên mô hình phải dựa vào ngữ cảnh để phân biệt.
+    \item \textbf{Vết rất nhỏ} (\cref{fig:c2_cases_c3}b): vùng lỗi chỉ khoảng 274 điểm ảnh, trong khi ảnh có nhiều vạch sọc tối và đốm tối không được gán nhãn. Đây là trường hợp dễ gây cả dự đoán thiếu lẫn dự đoán thừa.
+    \item \textbf{Cụm vết xước trên nền tối} (\cref{fig:c2_cases_c3}c): các vệt xước chéo, sáng mờ trên nền thép tối, ranh giới vùng nhãn được vẽ thành các đa giác bao quanh cụm vết.
+    \item \textbf{Mảng lớn} (\cref{fig:c2_cases_c3}d): vùng lỗi phủ phần lớn bề mặt với nhiều vạch tối dày đặc, ranh giới vùng nhãn là các đa giác gần chữ nhật.
+    \item \textbf{Kết hợp nhiều hình thái} (\cref{fig:c2_cases_c3}e): trên cùng một ảnh có cả các vạch dọc ngắn ở phía trên và một dải ngang dài ở phía dưới.
+\end{itemize}
+Sự đa dạng này cho thấy ranh giới vùng nhãn của Class 3 thường được vẽ thô theo đa giác, không bám sát từng vết, nên ngay cả một mô hình tốt cũng khó đạt IoU rất cao ở lớp này.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_cases_c3.jpg}{Các trường hợp tiêu biểu của Class 3}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_cases_c3}
+
+\paragraph{Class 4: mảng lớn, bề mặt sần.} Class 4 có 801 ảnh, nhưng mỗi vùng lỗi rất lớn: trung bình khoảng 34.374 điểm ảnh mỗi ảnh (khoảng 8,39\% diện tích ảnh), lớn nhất trong bốn lớp. Trên ảnh, Class 4 thường là các mảng có kết cấu sần sùi, gồ ghề, có gờ nổi hoặc vùng bong tróc nhìn rõ bằng mắt (\cref{fig:c2_cases_c4}):
+\begin{itemize}
+    \item \textbf{Mảng lớn bong tróc} (\cref{fig:c2_cases_c4}a): hai mảng lớn có mép sắc, bề mặt bên trong khác hẳn nền.
+    \item \textbf{Mảng kéo chéo có gờ nổi} (\cref{fig:c2_cases_c4}b): vùng lỗi có hình dạng phức tạp, gờ nổi phản xạ ánh sáng tạo các vệt sáng tối xen kẽ.
+    \item \textbf{Mảng nhỏ hơn đi kèm Class 3} (\cref{fig:c2_cases_c4}c): Class 4 nằm ở mép trên và bên phải, cùng ảnh với nhiều vùng Class 3, trên nền có độ sáng thay đổi rất mạnh giữa các dải.
+\end{itemize}
+So với các lớp khác, Class 4 có đặc trưng kết cấu rõ, nhưng vì vùng lỗi rộng nên mô hình cần ngữ cảnh lớn để khoanh đủ toàn bộ mảng.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_cases_c4.jpg}{Các trường hợp tiêu biểu của Class 4}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_cases_c4}
+
+\paragraph{Các trường hợp đặc biệt.} Ngoài bốn lớp riêng lẻ, bộ dữ liệu còn có những trường hợp gây khó cho mô hình (\cref{fig:c2_cases_special}):
+\begin{itemize}
+    \item \textbf{Ảnh không lỗi nhưng có vết giống lỗi} (\cref{fig:c2_cases_special}a): ảnh có một số vết tối nhỏ trông giống Class 1, nhưng được gán nhãn là không lỗi. Những ảnh như vậy giúp mô hình học được rằng không phải vết tối nào cũng là khuyết tật, nhưng cũng là nguồn gây dự đoán thừa.
+    \item \textbf{Nhiều lớp trên cùng một ảnh} (\cref{fig:c2_cases_special}b): có 427 ảnh chứa từ hai lớp lỗi trở lên. Ảnh ví dụ có đồng thời Class 1, Class 2 và Class 3, mỗi lớp chiếm một vùng riêng.
+    \item \textbf{Vùng lỗi dày đặc dưới ánh sáng không đều} (\cref{fig:c2_cases_special}c): hàng chục vùng Class 3 nằm sát nhau, trong khi độ sáng của ảnh thay đổi mạnh từ trên xuống dưới.
+\end{itemize}
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_cases_special.jpg}{Các trường hợp đặc biệt trong bộ dữ liệu}{Bộ dữ liệu Severstal \cite{severstal2019}}{fig:c2_cases_special}
+
+\Cref{tab:c2_lop} tóm tắt đặc điểm của bốn lớp và khó khăn mà mỗi lớp đặt ra cho mô hình.
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc điểm và khó khăn của bốn lớp khuyết tật}
+\label{tab:c2_lop}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.5cm} >{\raggedright\arraybackslash}p{2.1cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Lớp} & \textbf{Số ảnh / diện tích TB} & \textbf{Hình thái thường gặp} & \textbf{Khó khăn chính} \\
+    \midrule
+    Class 1 & 897 / 1,06\% & Chấm, giọt, vết ngắn rời rạc & Vết nhỏ, nhiều vết trên một ảnh, dễ nhầm với vết tối không phải lỗi \\
+    Class 2 & 247 / 0,82\% & Vệt mảnh, hẹp, dài theo chiều dọc & Rất hiếm, rất hẹp, hay đi kèm và nối liền với Class 1 \\
+    Class 3 & 5.150 / 6,22\% & Vạch dọc, vết nhỏ, cụm xước, mảng lớn & Hình thái đa dạng, nhãn vẽ thô theo đa giác, chiếm áp đảo số lượng \\
+    Class 4 & 801 / 8,39\% & Mảng lớn, sần, có gờ nổi, bong tróc & Vùng lỗi rộng, cần ngữ cảnh lớn để khoanh đủ \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Mã hóa RLE.} Để giảm dung lượng, mask của mỗi lớp được lưu bằng mã hóa độ dài loạt (Run-Length Encoding -- RLE). Các điểm ảnh được đánh số từ 1, đi \textbf{theo từng cột từ trên xuống dưới}, hết cột này sang cột kế tiếp (thứ tự cột, hay thứ tự Fortran). Chuỗi \texttt{EncodedPixels} gồm các cặp số $(s_j, \ell_j)$: loạt thứ $j$ bắt đầu tại điểm ảnh số $s_j$ và kéo dài $\ell_j$ điểm ảnh liên tiếp. Với ảnh có $H$ hàng, điểm ảnh số $n$ (đánh số từ 1) nằm ở hàng $u$ và cột $v$ (đánh số từ 0) theo công thức:
+\begin{equation}
+    u = (n-1) \bmod H, \qquad v = \left\lfloor \frac{n-1}{H} \right\rfloor .
+    \label{eq:c2_rle_index}
+\end{equation}
+\Cref{fig:c2_rle} minh họa cách mã hóa trên một lưới nhỏ $5\times7$: vùng lỗi gồm 11 điểm ảnh được biểu diễn bằng chuỗi 8 số. Với ảnh thật $256\times1600$ có 409.600 điểm ảnh, RLE giúp file nhãn nhỏ gọn hơn rất nhiều so với lưu mask đầy đủ.
+
+\insertfigure[width=0.62\linewidth]{figures/chapter2/c2_rle.jpg}{Minh họa mã hóa RLE}{fig:c2_rle}
+
+% 2.2.3
+\subsection{Phân bố và mất cân bằng dữ liệu}
+\label{subsec:c2_2_3}
+
+Nhóm quét toàn bộ 12.568 ảnh và giải mã tất cả các chuỗi RLE để thống kê. Kết quả được trình bày trong \cref{tab:c2_thongke} và \cref{fig:c2_distribution}.
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê ảnh và điểm ảnh lỗi theo lớp}
+\label{tab:c2_thongke}
+\begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Nhãn} & \textbf{Số ảnh} & \textbf{Số điểm ảnh lỗi} & \textbf{\% điểm ảnh lỗi} & \textbf{TB điểm ảnh/ảnh} \\
+    \midrule
+    Không lỗi & 5.902 & -- & -- & -- \\
+    Class 1 & 897 & 3.912.129 & 2,39 & 4.361 \\
+    Class 2 & 247 & 834.471 & 0,51 & 3.378 \\
+    Class 3 & 5.150 & 131.306.899 & 80,27 & 25.496 \\
+    Class 4 & 801 & 27.533.572 & 16,83 & 34.374 \\
+    \midrule
+    Tổng & 12.568$^{*}$ & 163.587.071 & 100,00 & -- \\
+    \bottomrule
+    \multicolumn{5}{l}{\footnotesize $^{*}$ 6.666 ảnh có lỗi, trong đó 427 ảnh có nhiều lớp nên tổng số ảnh theo lớp lớn hơn 6.666.}
+\end{tabular}
+\end{table}
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_distribution.jpg}{Phân bố dữ liệu theo nhãn và theo lớp}{fig:c2_distribution}
+
+Từ số liệu có thể rút ra các nhận xét sau:
+\begin{itemize}
+    \item \textbf{Mất cân bằng giữa nền và lỗi:} tổng số điểm ảnh của cả bộ dữ liệu là $12.568\times409.600 \approx 5{,}15$ tỷ, trong đó điểm ảnh lỗi chỉ chiếm khoảng 3,18\%. Một mô hình dự đoán toàn bộ là nền vẫn đạt độ chính xác điểm ảnh trên 96\%, nên \textit{độ chính xác điểm ảnh không phải là thước đo phù hợp}; báo cáo dùng mIoU và Dice trên bốn lớp lỗi.
+    \item \textbf{Mất cân bằng giữa các lớp lỗi:} số ảnh Class 3 gấp khoảng 20,9 lần Class 2, còn số điểm ảnh lỗi gấp khoảng 157 lần. Nếu không có biện pháp xử lý, mô hình sẽ thiên về Class 3 và gần như bỏ qua Class 2.
+    \item \textbf{Kích thước vùng lỗi khác nhau:} vùng lỗi trung bình chiếm khoảng 1,06\% diện tích ảnh với Class 1, 0,82\% với Class 2, 6,22\% với Class 3 và 8,39\% với Class 4. Mô hình cần vừa giữ được chi tiết nhỏ, vừa hiểu được ngữ cảnh rộng.
+    \item \textbf{Nhãn không chồng lấn:} kiểm tra toàn bộ dữ liệu cho thấy không có điểm ảnh nào thuộc hai lớp cùng lúc (\cref{subsec:c2_3_1}), nên mỗi điểm ảnh có đúng một nhãn trong năm lớp.
+\end{itemize}
+Các nhận xét trên dẫn tới ba quyết định thiết kế: chia dữ liệu phân tầng để mọi tập đều có đủ Class 2 (\cref{subsec:c2_3_2}), dùng hàm mất mát có trọng số lớp kết hợp Dice (\cref{subsec:c2_4_6}), và thiết kế mô hình đa tỷ lệ giữ lại đặc trưng chi tiết ở độ phân giải 1/4 (\cref{sec:c2_4}).
+
+% ------------------------------------------------------------------------------
+% 2.3
+\section{Thiết kế quy trình xử lý dữ liệu}
+\label{sec:c2_3}
+
+Chất lượng của mô hình học sâu phụ thuộc rất nhiều vào chất lượng và cách chuẩn bị dữ liệu. Một lỗi nhỏ ở khâu này, như giải mã RLE sai thứ tự, để lọt ảnh của tập kiểm thử vào tập huấn luyện hay thu nhỏ mask bằng phép nội suy làm sinh ra nhãn trung gian, đều khiến kết quả đánh giá mất ý nghĩa. Vì vậy, quy trình xử lý dữ liệu được thiết kế thành các bước tuần tự, mỗi bước đều có kiểm tra tự động (\cref{fig:c2_pipeline}).
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_pipeline.jpg}{Quy trình xử lý dữ liệu}{fig:c2_pipeline}
+
+% 2.3.1
+\subsection{Giải mã RLE và tạo mask}
+\label{subsec:c2_3_1}
+
+\paragraph{Lập danh sách ảnh và ghép nhãn.} Bước đầu tiên quét thư mục \texttt{train\_images/} theo thứ tự tên file cố định để lấy danh sách ảnh có thật trên đĩa. Sau đó, file \texttt{train.csv} được ghép vào theo kiểu \textit{left-join} trên khóa \texttt{ImageId}: mỗi ảnh có bốn ô nhãn tương ứng bốn lớp, ô nào không có dòng trong file nhãn thì để trống. Trong quá trình ghép, hệ thống kiểm tra các trường hợp bất thường: dòng nhãn trỏ tới ảnh không tồn tại, cặp (ảnh, lớp) bị lặp, hay mã lớp nằm ngoài khoảng 1 đến 4. Cách làm này giữ đủ 5.902 ảnh không lỗi và cho kết quả 6.666 ảnh có lỗi, khớp với thống kê ở \cref{tab:c2_thongke}.
+
+\paragraph{Giải mã RLE.} Mỗi chuỗi RLE được chuyển thành một mask nhị phân $256\times1600$ theo \cref{alg:c2_rle}. Thuật toán tạo một vector một chiều toàn số 0, gán giá trị 1 cho từng loạt điểm ảnh, rồi sắp lại thành ma trận theo thứ tự cột. Bước sắp lại theo thứ tự cột là chỗ dễ sai nhất: nếu dùng thứ tự hàng mặc định của NumPy, mask sẽ bị đảo lệch hoàn toàn so với ảnh. Để kiểm tra, mỗi lần chạy hệ thống thực hiện phép thử khứ hồi \textit{giải mã $\rightarrow$ mã hóa lại $\rightarrow$ giải mã} và yêu cầu kết quả khớp tuyệt đối từng điểm ảnh, đồng thời xuất ảnh tô mask như \cref{fig:c2_class_samples} để kiểm tra bằng mắt.
+
+\begin{algorithm}[htbp]
+\caption{Giải mã RLE thành mask nhị phân}
+\label{alg:c2_rle}
+\begin{algorithmic}[1]
+\Require chuỗi \texttt{EncodedPixels} $= (s_1,\ell_1,s_2,\ell_2,\dots,s_m,\ell_m)$; kích thước $H=256$, $W=1600$
+\Ensure mask nhị phân $\mathbf{M}\in\{0,1\}^{H\times W}$
+\State $\mathbf{m} \gets$ vector $H\cdot W$ phần tử, toàn bộ bằng 0
+\If{chuỗi rỗng} \Return $\mathbf{m}$ sắp lại thành ma trận $H\times W$ \EndIf
+\For{$j = 1$ \textbf{đến} $m$}
+    \State $a \gets s_j - 1$ \Comment{chuyển từ đánh số 1 sang đánh số 0}
+    \State $\mathbf{m}[a : a+\ell_j] \gets 1$
+\EndFor
+\State $\mathbf{M} \gets$ sắp $\mathbf{m}$ thành ma trận $H\times W$ theo \textbf{thứ tự cột} (Fortran)
+\State \Return $\mathbf{M}$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Ảnh không lỗi.} Với ảnh không có dòng nhãn nào, hệ thống tạo trực tiếp mask toàn số 0 mà không cần giải mã. Do gần một nửa bộ dữ liệu là ảnh không lỗi, cách làm này giảm đáng kể thời gian chuẩn bị dữ liệu.
+
+\paragraph{Kiểm tra chồng lấn và chọn cách mã hóa nhãn.} Trước khi chọn kiểu đầu ra của mô hình, hệ thống đếm số điểm ảnh được gán từ hai lớp trở lên:
+\begin{equation}
+    N_{\text{chồng}} = \sum_{n=1}^{N}\sum_{u,v} \mathbb{1}\!\left[\sum_{c=1}^{4} M^{(n)}_{c,u,v} \ge 2\right],
+    \label{eq:c2_overlap}
+\end{equation}
+với $M^{(n)}_{c}$ là mask của lớp $c$ trên ảnh thứ $n$. Trên toàn bộ 12.568 ảnh, kết quả là $N_{\text{chồng}} = 0$. Do các lớp loại trừ nhau ở mức điểm ảnh, bốn mask nhị phân được gộp thành \textbf{một mask nhãn duy nhất} nhận giá trị từ 0 đến 4:
+\begin{equation}
+    y_{u,v} = \sum_{c=1}^{4} c\cdot M_{c,u,v}.
+    \label{eq:c2_label_encode}
+\end{equation}
+Nhờ vậy, mô hình dùng đầu ra năm kênh với softmax (\cref{eq:c2_softmax}) và hàm mất mát Cross-Entropy đa lớp. Nếu kiểm tra phát hiện có chồng lấn, quy trình được thiết kế để tự chuyển sang đầu ra bốn kênh độc lập với hàm sigmoid và ngưỡng hiệu chỉnh trên tập kiểm định; trường hợp này không xảy ra với bộ dữ liệu Severstal.
+
+% 2.3.2
+\subsection{Chia tập huấn luyện, kiểm định, kiểm thử}
+\label{subsec:c2_3_2}
+
+Tập \texttt{test\_images/} của cuộc thi không có nhãn công khai, đồng thời điểm số trên bảng xếp hạng Kaggle tính Dice theo từng cặp (ảnh, lớp), khác với các chỉ số mức điểm ảnh mà báo cáo sử dụng. Vì vậy, nhóm tự chia 12.568 ảnh có nhãn thành ba tập độc lập theo tỷ lệ 70\% huấn luyện, 15\% kiểm định và 15\% kiểm thử. Tập kiểm định dùng để chọn checkpoint tốt nhất và dừng sớm; tập kiểm thử chỉ được dùng \textbf{đúng một lần} sau khi huấn luyện xong để báo cáo kết quả.
+
+\paragraph{Chia theo \texttt{ImageId}.} Đơn vị chia là ảnh chứ không phải từng dòng nhãn. Một ảnh có nhiều lớp lỗi luôn nằm trọn trong một tập, tránh trường hợp cùng một ảnh vừa được học vừa được dùng để kiểm thử. Sau khi chia, hệ thống kiểm tra ba tập không có ảnh chung và tổng số ảnh bằng 12.568.
+
+\paragraph{Phân tầng đa nhãn lặp.} Nếu chia ngẫu nhiên đơn thuần, lớp hiếm Class 2 có thể bị dồn lệch, ví dụ tập kiểm thử chỉ có vài ảnh Class 2 khiến chỉ số của lớp này dao động mạnh. Mỗi ảnh được biểu diễn bằng vector chỉ báo năm phần tử $[\text{không lỗi}, \text{C1}, \text{C2}, \text{C3}, \text{C4}]$; vì một ảnh có thể mang nhiều nhãn, nhóm dùng thuật toán \textit{phân tầng đa nhãn lặp} (Iterative Stratification) của Sechidis và cộng sự \cite{sechidis2011stratification}, tóm tắt ở \cref{alg:c2_split}. Ý tưởng chính là luôn ưu tiên phân phối nhãn hiếm nhất trước, và đưa mỗi ảnh vào tập đang thiếu nhãn đó nhiều nhất.
+
+\begin{algorithm}[htbp]
+\caption{Chia tập phân tầng đa nhãn lặp}
+\label{alg:c2_split}
+\begin{algorithmic}[1]
+\Require tập ảnh $\mathcal{D}$ với vector nhãn $\mathbf{b}_i\in\{0,1\}^5$; tỷ lệ $(r_1,r_2,r_3)=(0{,}70; 0{,}15; 0{,}15)$; seed $=42$
+\Ensure ba tập rời nhau $\mathcal{D}_{\text{train}}, \mathcal{D}_{\text{val}}, \mathcal{D}_{\text{test}}$
+\State Với mỗi tập $k$ và nhãn $l$: số ảnh cần nhận $d_{k,l} \gets r_k \cdot |\{i : b_{i,l}=1\}|$; tổng cần nhận $d_k \gets r_k\cdot|\mathcal{D}|$
+\While{$\mathcal{D}$ còn ảnh chưa chia}
+    \State $l^{*} \gets$ nhãn có ít ảnh chưa chia nhất (bỏ qua nhãn đã hết ảnh)
+    \For{mỗi ảnh $i$ chưa chia có $b_{i,l^{*}}=1$, theo thứ tự xáo trộn với seed cố định}
+        \State $k^{*} \gets \argmax_k d_{k,l^{*}}$; nếu hòa thì chọn tập có $d_k$ lớn hơn, hòa tiếp thì chọn ngẫu nhiên
+        \State đưa ảnh $i$ vào tập $k^{*}$; giảm $d_{k^{*}}$ và $d_{k^{*},l}$ với mọi nhãn $l$ có $b_{i,l}=1$
+    \EndFor
+\EndWhile
+\State Kiểm tra ba tập rời nhau, tính mã băm SHA-256 của danh sách ảnh từng tập
+\State \Return $\mathcal{D}_{\text{train}}, \mathcal{D}_{\text{val}}, \mathcal{D}_{\text{test}}$
+\end{algorithmic}
+\end{algorithm}
+
+Kết quả chia tập được trình bày trong \cref{tab:c2_chiatap}. Tỷ lệ của mọi nhãn ở ba tập đều sát với tỷ lệ 70/15/15; riêng Class 2 có 173 ảnh huấn luyện, 37 ảnh kiểm định và 37 ảnh kiểm thử.
+
+\begin{table}[htbp]
+\centering
+\caption{Số ảnh theo nhãn trong ba tập dữ liệu}
+\label{tab:c2_chiatap}
+\begin{tabular}{lrrrrrr}
+    \toprule
+    \textbf{Tập} & \textbf{Số ảnh} & \textbf{Không lỗi} & \textbf{Class 1} & \textbf{Class 2} & \textbf{Class 3} & \textbf{Class 4} \\
+    \midrule
+    Huấn luyện (70\%) & 8.798 & 4.129 & 628 & 173 & 3.605 & 561 \\
+    Kiểm định (15\%) & 1.885 & 886 & 134 & 37 & 772 & 120 \\
+    Kiểm thử (15\%) & 1.885 & 887 & 135 & 37 & 773 & 120 \\
+    \midrule
+    Tổng & 12.568 & 5.902 & 897 & 247 & 5.150 & 801 \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Bảo đảm tái lập.} Danh sách ảnh của từng tập được lưu ra file \texttt{splits\_seed42.json} kèm mã băm SHA-256 (\texttt{SPLIT\_HASH}). Các notebook của ba mô hình chạy độc lập trên các phiên Kaggle khác nhau đều kiểm tra mã băm này trước khi huấn luyện và đánh giá, bảo đảm cả ba mô hình được huấn luyện và kiểm thử trên \textbf{đúng cùng một tập ảnh}. Đây là điều kiện tiên quyết để phép so sánh ở Chương~\ref{chap:thucnghiem} có giá trị.
+
+% 2.3.3
+\subsection{Tiền xử lý và tăng cường dữ liệu}
+\label{subsec:c2_3_3}
+
+\paragraph{Thay đổi kích thước.} Ảnh gốc $256\times1600$ được thu nhỏ về $256\times800$: giữ nguyên chiều cao, giảm một nửa chiều rộng. Lựa chọn này cân bằng giữa ba yếu tố. Thứ nhất, bộ nhớ GPU: nhánh Swin-Tiny có chi phí tính toán tăng theo số điểm ảnh, ảnh $256\times1600$ không vừa batch 16 trên GPU T4. Thứ hai, cả hai kích thước 256 và 800 đều chia hết cho 32, đúng với bước giảm mẫu lớn nhất của mô hình, nên không cần đệm thêm. Thứ ba, chiều cao 256 điểm ảnh được giữ nguyên để không làm mất các vết lỗi mảnh theo chiều dọc như Class 2. Đổi lại, ảnh bị co theo chiều ngang hai lần và một số chi tiết rất nhỏ bị mờ đi; hạn chế này được thảo luận ở Chương~\ref{chap:thucnghiem}.
+
+Ảnh và mask được thu nhỏ bằng hai phép nội suy khác nhau. Ảnh dùng nội suy song tuyến tính (\texttt{INTER\_LINEAR}) để giữ độ mượt. Mask bắt buộc dùng nội suy láng giềng gần nhất (\texttt{INTER\_NEAREST}): nếu dùng nội suy tuyến tính, ranh giới giữa nhãn 1 và nhãn 3 có thể sinh ra giá trị 2, tức là một lớp không hề có ở đó.
+
+\paragraph{Bộ đệm dữ liệu.} Giải mã JPG và RLE ở mỗi epoch tốn nhiều thời gian CPU, trong khi Kaggle chỉ cấp 4 lõi CPU. Vì vậy, toàn bộ 12.568 ảnh sau khi thu nhỏ được lưu một lần vào bộ đệm \texttt{np.memmap} trên ổ \texttt{/tmp}, dạng số nguyên 8 bit không mất mát. Mask bốn lớp được nén vào 4 bit thấp của một byte cho mỗi điểm ảnh. Tổng dung lượng bộ đệm khoảng 9,8~GB, được dựng trong khoảng 2,5 phút; các epoch sau chỉ cần đọc trực tiếp từ bộ đệm. Ảnh được chuyển sang GPU ở dạng 8 bit, nhẹ hơn bốn lần so với số thực 32 bit, rồi mới chuẩn hóa trên GPU.
+
+\paragraph{Chuẩn hóa.} Hai nhánh của mô hình đều dùng trọng số huấn luyện trước, nên ảnh phải được chuẩn hóa đúng như lúc huấn luyện trước. Ảnh được chuẩn hóa theo thống kê của ImageNet \cite{deng2009imagenet}:
+\begin{equation}
+    \hat{x}_{c,u,v} = \frac{x_{c,u,v}/255 - \mu_c}{\sigma_c}, \qquad
+    \boldsymbol{\mu} = (0{,}485;\ 0{,}456;\ 0{,}406), \quad
+    \boldsymbol{\sigma} = (0{,}229;\ 0{,}224;\ 0{,}225).
+    \label{eq:c2_normalize}
+\end{equation}
+Nhánh Swin-Tiny nhận trực tiếp $\hat{\mathbf{x}}$. Riêng nhánh YOLO11s được huấn luyện trước trên ảnh có giá trị trong khoảng $[0,1]$, nên ở đầu nhánh này ảnh được khử chuẩn hóa ngược lại: $x_{c,u,v}/255 = \sigma_c \hat{x}_{c,u,v} + \mu_c$ (\cref{subsec:c2_4_2}).
+
+\paragraph{Tăng cường dữ liệu.} Tăng cường dữ liệu tạo ra các biến thể hợp lý của ảnh huấn luyện để mô hình bớt học thuộc và tổng quát tốt hơn. Các phép biến đổi được chọn dựa trên đặc điểm vật lý của ảnh thép: khuyết tật không phụ thuộc vào hướng nhìn trái--phải hay trên--dưới, còn độ sáng thay đổi theo điều kiện chiếu sáng. Các phép biến đổi hình học luôn được áp dụng \textbf{đồng thời và giống hệt} cho ảnh và mask để nhãn khớp vị trí (\cref{fig:c2_augmentation}):
+\begin{itemize}
+    \item \textbf{Lật ngang} với xác suất 0,5.
+    \item \textbf{Lật dọc} với xác suất 0,5.
+    \item \textbf{Thay đổi độ sáng và tương phản} với xác suất 0,2, chỉ tác động lên ảnh, mask giữ nguyên:
+    \begin{equation}
+        x' = \operatorname{clip}\!\left(\alpha x + \beta,\ 0,\ 255\right), \qquad
+        \alpha \sim \mathcal{U}(0{,}88;\ 1{,}12), \quad \beta \sim \mathcal{U}(-12;\ 12).
+        \label{eq:c2_brightness}
+    \end{equation}
+\end{itemize}
+Nhóm không dùng phép xoay góc nhỏ hay biến dạng đàn hồi vì chúng làm thay đổi hướng của các vết lỗi theo chiều cán thép, cũng không dùng cắt ngẫu nhiên vì có thể cắt mất các vùng lỗi nhỏ vốn đã hiếm. Tăng cường chỉ áp dụng cho tập huấn luyện; tập kiểm định và kiểm thử giữ nguyên ảnh để kết quả đánh giá ổn định và so sánh được. Mỗi tiến trình đọc dữ liệu được khởi tạo seed riêng từ seed gốc 42, nên chuỗi phép biến đổi ngẫu nhiên có thể tái lập.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter2/c2_augmentation.jpg}{Tăng cường dữ liệu trên ảnh 000f6bf48}{Bộ dữ liệu Severstal \cite{severstal2019}, nhóm thực hiện biến đổi}{fig:c2_augmentation}
+
+\paragraph{Trọng số lớp.} Để giảm thiên lệch do mất cân bằng, mỗi lớp lỗi được gán một trọng số trong hàm Cross-Entropy, tính \textit{chỉ từ tập huấn luyện} để không rò rỉ thông tin của tập kiểm thử. Gọi $n_c$ là số điểm ảnh của lớp $c$ trong tập huấn luyện ở độ phân giải $256\times800$ và $n_{\max}=\max_c n_c$, trọng số được tính theo công thức giảm chấn:
+\begin{equation}
+    w_0 = 1, \qquad
+    w_c = \min\!\Big(\max\!\big(1{,}2\cdot(n_{\max}/n_c)^{0{,}35},\ 1{,}2\big),\ 6{,}0\Big), \quad c = 1,\dots,4.
+    \label{eq:c2_class_weight}
+\end{equation}
+Số mũ 0,35 làm trọng số tăng chậm hơn nhiều so với nghịch đảo tần suất, còn ngưỡng trên 6,0 tránh việc lớp hiếm có trọng số quá lớn làm huấn luyện mất ổn định. Với phân bố điểm ảnh của bộ dữ liệu, công thức cho trọng số xấp xỉ $(1{,}00;\ 4{,}13;\ 6{,}00;\ 1{,}20;\ 2{,}08)$ lần lượt cho nền, Class 1, Class 2, Class 3 và Class 4.
+
+% ------------------------------------------------------------------------------
+% 2.4
+\section{Thiết kế mô hình đề xuất}
+\label{sec:c2_4}
+
+% 2.4.1
+\subsection{Kiến trúc tổng thể}
+\label{subsec:c2_4_1}
+
+Mô hình đề xuất (ký hiệu MAIN) gồm năm khối chính (\cref{fig:c2_main_arch}): nhánh CNN dùng backbone YOLO11s trích đặc trưng cục bộ như cạnh, kết cấu và hình dạng vết lỗi; nhánh Transformer dùng Swin-Tiny chạy \textbf{song song} trên cùng ảnh để mô hình hóa quan hệ giữa các vùng ảnh ở phạm vi rộng; khối hợp nhất đặc trưng ở bốn tỷ lệ 1/4, 1/8, 1/16, 1/32, ghép đặc trưng của hai nhánh và tái cân bằng kênh bằng khối SE; YOLO Neck kiểu FPN + PAN tổng hợp đặc trưng đa tỷ lệ theo hai chiều; và đầu phân đoạn dày đặc phóng to đặc trưng về kích thước ảnh để dự đoán lớp cho từng điểm ảnh.
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_main_arch.jpg}{Kiến trúc tổng thể của mô hình MAIN}{fig:c2_main_arch}
+
+Kiến trúc dựa trên ba lựa chọn. Thứ nhất, hai nhánh bổ sung cho nhau: CNN có thiên hướng quy nạp về tính cục bộ nên học nhanh các chi tiết nhỏ như chấm, vết xước, kết cấu bề mặt, còn Swin Transformer có trường nhìn rộng hơn nhờ cơ chế tự chú ý theo cửa sổ dịch chuyển, giúp phân biệt một vùng lỗi diện rộng với sự thay đổi độ sáng tự nhiên của tấm thép. Thứ hai, đặt hai nhánh song song thay vì nối tiếp giúp mỗi nhánh giữ được trọng số huấn luyện trước nguyên vẹn và trích đặc trưng theo cách riêng; nếu nối tiếp, nhánh sau chỉ nhìn thấy đặc trưng đã bị nhánh trước biến đổi. Thứ ba, hợp nhất ở cả bốn tỷ lệ vì khuyết tật Severstal có kích thước rất khác nhau (\cref{subsec:c2_2_3}): tỷ lệ 1/4 giữ chi tiết cho lỗi nhỏ, tỷ lệ 1/32 cung cấp ngữ cảnh cho lỗi diện rộng. Kích thước tensor và số tham số của từng khối được tổng hợp trong \cref{tab:c2_params}; phần lớn tham số nằm ở nhánh Swin-Tiny (75,7\%), trong khi khối SE chỉ thêm 16.556 tham số, chưa tới 0,05\% tổng số.
+
+\begin{table}[htbp]
+\centering
+\caption{Kích thước đầu ra và số tham số các khối của MAIN}
+\label{tab:c2_params}
+\small
+\begin{tabular}{llrr}
+    \toprule
+    \textbf{Khối} & \textbf{Đầu ra tại 1/4; 1/8; 1/16; 1/32} & \textbf{Số tham số} & \textbf{Tỷ lệ (\%)} \\
+    \midrule
+    Backbone YOLO11s (tầng 0--10) & $\mathbf{P}_i$: 128; 256; 256; 512 kênh & 5.441.984 & 14,97 \\
+    Swin-Tiny (\texttt{features}) & $\mathbf{S}_i$: 96; 192; 384; 768 kênh & 27.517.818 & 75,69 \\
+    Bốn khối hợp nhất (gồm SE) & $\mathbf{F}_i$: 64; 128; 192; 256 kênh & 1.647.276 & 4,53 \\
+    \quad trong đó bốn khối SE & -- & 16.556 & 0,05 \\
+    YOLO Neck (FPN + PAN) & $\mathbf{N}_i$: --; 128; 128; 256 kênh & 983.616 & 2,71 \\
+    Đầu phân đoạn dày đặc & $\mathbf{z}$: $5\times256\times800$ & 765.733 & 2,11 \\
+    \midrule
+    Tổng & & 36.356.427 & 100,00 \\
+    \bottomrule
+    \multicolumn{4}{l}{\footnotesize Kích thước không gian tại bốn tỷ lệ: $64\times200$, $32\times100$, $16\times50$, $8\times25$.}
+\end{tabular}
+\end{table}
+
+% 2.4.2
+\subsection{Nhánh YOLO-CNN và nhánh Swin-Tiny}
+\label{subsec:c2_4_2}
+
+Nhánh CNN sử dụng phần backbone của \textbf{YOLO11s}, phiên bản cỡ nhỏ của YOLO11 do Ultralytics phát triển \cite{khanam2024yolov11,jocher2023ultralytics}, với trọng số khởi tạo từ mô hình phát hiện đối tượng đã huấn luyện trên COCO \cite{lin2014coco}. Từ mô hình đầy đủ 24 tầng, đề tài chỉ giữ 11 tầng đầu (tầng 0 đến 10) là phần backbone; các tầng neck và đầu phát hiện hộp bao bị loại bỏ vì bài toán cần đầu ra mức điểm ảnh. Backbone gồm các khối Conv bước 2, khối C3k2 kiểu CSP \cite{wang2020cspnet}, khối SPPF tạo trường nhìn đa tỷ lệ và khối C2PSA có cơ chế tự chú ý nhạy vị trí. Đầu ra của các tầng 2, 4, 6 và 10 được lấy làm $\mathbf{P}_2$ đến $\mathbf{P}_5$, ứng với các tỷ lệ 1/4, 1/8, 1/16 và 1/32; tầng 10 được chọn vì đặc trưng tại đây đã đi qua SPPF và C2PSA, có trường nhìn rộng nhất của backbone. Cấu trúc nhánh được thể hiện trong \cref{fig:c2_yolo_branch}.
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_yolo_branch.jpg}{Nhánh YOLO11s}{fig:c2_yolo_branch}
+
+Nhánh Transformer sử dụng \textbf{Swin-Tiny} \cite{liu2021swin} của torchvision với trọng số huấn luyện trước trên ImageNet-1K, gồm bốn stage với lần lượt 2, 2, 6, 2 khối Swin và 96, 192, 384, 768 kênh, cửa sổ $7\times7$. Các khối Swin xếp theo cặp W-MSA và SW-MSA (cửa sổ cố định rồi dịch đi nửa kích thước); do chỉ tính chú ý trong cửa sổ, chi phí tăng tuyến tính theo số token thay vì theo bình phương như ViT gốc, nhờ đó Swin xử lý được ảnh dài $256\times800$. Đầu ra bốn stage được đổi trục NHWC sang NCHW thành $\mathbf{S}_2$ đến $\mathbf{S}_5$; vì bước giảm mẫu của hai nhánh giống nhau (4, 8, 16, 32), các cặp $(\mathbf{P}_i, \mathbf{S}_i)$ có cùng kích thước không gian (\cref{fig:c2_swin_branch}).
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_swin_branch.jpg}{Nhánh Swin-Tiny}{fig:c2_swin_branch}
+
+% 2.4.3
+\subsection{Khối hợp nhất đặc trưng và SE}
+\label{subsec:c2_4_4}
+
+Tại mỗi tỷ lệ $i$, khối hợp nhất nhận đặc trưng YOLO $\mathbf{P}_i\in\mathbb{R}^{C_c\times H_i\times W_i}$ và đặc trưng Swin $\mathbf{S}_i\in\mathbb{R}^{C_s\times H'_i\times W'_i}$, sinh ra đặc trưng hợp nhất $\mathbf{F}_i\in\mathbb{R}^{C_o\times H_i\times W_i}$ (\cref{fig:c2_fusion_se}). Đặc trưng Swin được nội suy song tuyến về kích thước của đặc trưng YOLO nếu cần (với ảnh $256\times800$ hai nhánh luôn cùng kích thước), rồi hai đặc trưng được ghép theo chiều kênh và đi qua hai lớp tích chập:
+\begin{align}
+    \mathbf{X}_i &= \big[\,\mathbf{P}_i \,;\, \operatorname{Interp}(\mathbf{S}_i, H_i\times W_i)\,\big] \in \mathbb{R}^{(C_c + C_s)\times H_i\times W_i}, \label{eq:c2_concat}\\
+    \mathbf{U}_i &= \delta\Big(\operatorname{BN}\big(\mathbf{W}^{3\times3}_i * \delta(\operatorname{BN}(\mathbf{W}^{1\times1}_i * \mathbf{X}_i))\big)\Big) \in \mathbb{R}^{C_o\times H_i\times W_i}, \label{eq:c2_proj}
+\end{align}
+với $\delta$ là hàm ReLU. Nhóm chọn ghép kênh thay vì cộng trực tiếp vì hai nhánh có số kênh và ý nghĩa kênh khác nhau; phép ghép để lớp tích chập phía sau tự học cách kết hợp. Lớp $1\times1$ giảm số kênh xuống $C_o$ và trộn thông tin giữa hai nhánh tại từng vị trí, lớp $3\times3$ trộn thêm thông tin giữa các vị trí lân cận.
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_fusion_se.jpg}{Khối hợp nhất đặc trưng có SE}{fig:c2_fusion_se}
+
+Sau khi trộn, các kênh của $\mathbf{U}_i$ đến từ hai nguồn có mức độ hữu ích khác nhau tùy từng ảnh: với vùng lỗi nhỏ, kênh CNN thường quan trọng hơn; với vùng lỗi lớn, kênh mang ngữ cảnh từ Swin có thể quan trọng hơn. Khối Squeeze-and-Excitation \cite{hu2018senet} học cách gán trọng số cho từng kênh theo nội dung ảnh:
+\begin{align}
+    s^{\text{sq}}_c &= \frac{1}{H_i W_i}\sum_{u=1}^{H_i}\sum_{v=1}^{W_i} U_{i,c,u,v}, \qquad c = 1,\dots,C_o, \label{eq:c2_se_squeeze}\\
+    \mathbf{e} &= \operatorname{sigmoid}\big(\mathbf{W}_2\,\delta(\mathbf{W}_1\mathbf{s}^{\text{sq}} + \mathbf{b}_1) + \mathbf{b}_2\big) \in (0,1)^{C_o}, \label{eq:c2_se_excite}\\
+    \mathbf{F}_{i,c} &= e_c \cdot \mathbf{U}_{i,c}, \label{eq:c2_se_scale}
+\end{align}
+trong đó $\mathbf{W}_1\in\mathbb{R}^{C_r\times C_o}$, $\mathbf{W}_2\in\mathbb{R}^{C_o\times C_r}$ được cài đặt bằng tích chập $1\times1$, với số kênh ẩn $C_r = \max(\lfloor C_o/16\rfloor, 8)$. Khối SE rất nhẹ: cả bốn khối chỉ có 16.556 tham số (\cref{tab:c2_params}), nhưng cho phép mô hình điều chỉnh vai trò của hai nhánh theo từng ảnh.
+
+% 2.4.4
+\subsection{Neck và đầu phân đoạn}
+\label{subsec:c2_4_5}
+
+Ba đặc trưng hợp nhất $\mathbf{F}_3, \mathbf{F}_4, \mathbf{F}_5$ được đưa vào một neck có cấu trúc giống neck của YOLO11, gồm nhánh từ trên xuống kiểu FPN \cite{lin2017fpn} đưa thông tin ngữ nghĩa ở tỷ lệ thô xuống tỷ lệ mịn và nhánh từ dưới lên kiểu PAN \cite{liu2018panet} đưa thông tin vị trí chính xác ngược lên các tỷ lệ thô, dùng lại các khối C3k2 của Ultralytics \cite{jocher2023ultralytics}. Đầu phát hiện hộp bao của YOLO được thay bằng một đầu phân đoạn dày đặc: ba đặc trưng của neck được đưa về tỷ lệ 1/8 và gộp lại, rồi phóng lên tỷ lệ 1/4 và ghép với $\mathbf{F}_2$, đặc trưng chi tiết nhất được nối thẳng từ khối hợp nhất. Đây là kết nối tắt quan trọng cho các vết lỗi nhỏ như Class 1 và Class 2, vốn có thể bị mất khi đi qua các tầng thô. Sau đó đặc trưng được phóng to từng bước (lên 1/2 rồi 1/1) kèm khối Conv--BN--ReLU để ranh giới mượt hơn, và tích chập $1\times1$ cuối cùng cho ra năm kênh logits (\cref{fig:c2_head}).
+
+\insertfigure[width=\linewidth]{figures/chapter2/c2_head.jpg}{Đầu phân đoạn dày đặc}{fig:c2_head}
+
+% 2.4.5
+\subsection{Hàm mất mát}
+\label{subsec:c2_4_6}
+
+Hàm mất mát kết hợp Cross-Entropy có trọng số lớp, tối ưu độ chính xác phân loại từng điểm ảnh, và Macro Dice, tối ưu trực tiếp mức độ trùng khớp giữa vùng dự đoán và vùng nhãn. Với batch có tập điểm ảnh $\Omega$, xác suất dự đoán $p_{k,j}$ (\cref{eq:c2_softmax}) và trọng số lớp $w_k$ (\cref{eq:c2_class_weight}):
+\begin{equation}
+    \mathcal{L}_{\text{CE}} = -\frac{\sum_{j\in\Omega} w_{y_j}\log p_{y_j,j}}{\sum_{j\in\Omega} w_{y_j}}.
+    \label{eq:c2_ce}
+\end{equation}
+Hàm Dice \cite{milletari2016vnet} đo mức trùng khớp mềm giữa xác suất dự đoán và nhãn, tính riêng cho từng lớp lỗi $c$ trên toàn batch:
+\begin{equation}
+    D_c = \frac{2\sum_{j} p_{c,j}\, g_{c,j} + \varepsilon}{\sum_{j} p_{c,j} + \sum_{j} g_{c,j} + \varepsilon}, \qquad g_{c,j} = \mathbb{1}[y_j = c], \quad \varepsilon = 1.
+    \label{eq:c2_dice_c}
+\end{equation}
+Do Class 2 rất hiếm, phần lớn các batch 16 ảnh không chứa điểm ảnh Class 2 nào; nếu vẫn lấy trung bình trên cả bốn lớp, mô hình bị phạt ở những batch này dù không có gì để học và dần đẩy xác suất của Class 2 về 0. Vì vậy, Dice chỉ lấy trung bình trên tập lớp có mặt trong batch $\mathcal{C}_b = \{c\in\{1,\dots,4\} : \sum_j g_{c,j} > 0\}$, và hàm mất mát tổng là:
+\begin{equation}
+    \mathcal{L}_{\text{Dice}} = 1 - \frac{1}{|\mathcal{C}_b|}\sum_{c\in\mathcal{C}_b} D_c \ \ (\mathcal{L}_{\text{Dice}} = 0 \text{ nếu } \mathcal{C}_b = \varnothing), \qquad
+    \mathcal{L} = (1-\lambda)\,\mathcal{L}_{\text{CE}} + \lambda\,\mathcal{L}_{\text{Dice}}, \quad \lambda = 0{,}5.
+    \label{eq:c2_loss}
+\end{equation}
+Cross-Entropy cho gradient ổn định ở giai đoạn đầu và giữ cho mô hình phân biệt đúng nền với lỗi; Dice bù lại sự mất cân bằng diện tích vì nó chuẩn hóa theo kích thước vùng của từng lớp, nên một vùng Class 2 nhỏ đóng góp ngang với một vùng Class 3 lớn. Lớp nền không được đưa vào Dice vì đã được xử lý tốt bởi Cross-Entropy.
+
+% 2.4.6
+\subsection{Quy trình huấn luyện và suy luận}
+\label{subsec:c2_4_7}
+
+Quy trình huấn luyện được thiết kế giống nhau cho mô hình MAIN và các mô hình so sánh; giá trị cụ thể của các siêu tham số được trình bày ở Chương~\ref{chap:thucnghiem}. Hai backbone đã được huấn luyện trước nên chỉ cần tinh chỉnh nhẹ, còn các khối mới (hợp nhất, SE, neck, đầu phân đoạn) khởi tạo ngẫu nhiên cần học nhanh hơn; vì vậy tham số được chia thành hai nhóm, backbone dùng tốc độ học bằng khoảng một phần ba so với các khối mới, tránh phá vỡ đặc trưng huấn luyện trước của Swin ở các epoch đầu. Mô hình dùng AdamW \cite{loshchilov2019adamw} với hai epoch warmup rồi giảm tốc độ học theo đường cosine về $10^{-6}$. Hệ thống duy trì một bản sao trung bình động mũ (EMA) của trọng số \cite{polyak1992averaging}, dùng để đánh giá, chọn checkpoint và xuất mô hình, giúp kết quả ít dao động giữa các epoch. Huấn luyện dùng độ chính xác hỗn hợp 16/32 bit (AMP), cắt chuẩn gradient ở ngưỡng 2,0 và chia batch cho hai GPU bằng \texttt{DataParallel}. Checkpoint tốt nhất được chọn theo mIoU trung bình bốn lớp trên tập kiểm định; huấn luyện dừng sớm nếu chỉ số này không tăng thêm quá $5\times10^{-4}$ trong 6 epoch liên tiếp (sau ít nhất 10 epoch). Sau mỗi epoch, toàn bộ trạng thái được lưu để có thể chạy tiếp ở phiên Kaggle mới.
+
+Khi suy luận, ảnh đi qua đúng các bước tiền xử lý như lúc huấn luyện (trừ tăng cường) và nhãn được lấy theo \cref{eq:c2_argmax}. Ngoài cách suy luận một lượt dùng làm chỉ số chính, hệ thống hỗ trợ \textit{tăng cường lúc kiểm thử} (Test-Time Augmentation -- TTA): ảnh được lật theo bốn cách, xác suất dự đoán được lật ngược lại về vị trí gốc rồi lấy trung bình (\cref{alg:c2_infer}). TTA thường cho mask ổn định hơn nhưng chậm khoảng bốn lần, nên chỉ được báo cáo như kết quả bổ sung và là tùy chọn trong ứng dụng.
+
+\begin{algorithm}[htbp]
+\caption{Suy luận trên một ảnh}
+\label{alg:c2_infer}
+\begin{algorithmic}[1]
+\Require ảnh gốc $\mathbf{I}$ kích thước $H_0\times W_0$; mô hình $f$; cờ \textit{tta}
+\Ensure mask nhãn $\hat{\mathbf{y}}\in\{0,\dots,4\}^{H_0\times W_0}$
+\State $\mathbf{x} \gets \operatorname{Normalize}(\operatorname{Resize}_{\text{song tuyến}}(\operatorname{RGB}(\mathbf{I}),\ 256\times800))$
+\If{\textit{tta}}
+    \State $\bar{\mathbf{p}} \gets \frac{1}{4}\sum_{\phi\in\{\text{gốc},\ \text{lật ngang},\ \text{lật dọc},\ \text{lật cả hai}\}} \phi^{-1}\big(\operatorname{softmax}(f(\phi(\mathbf{x})))\big)$
+\Else
+    \State $\bar{\mathbf{p}} \gets \operatorname{softmax}(f(\mathbf{x}))$
+\EndIf
+\State $\hat{\mathbf{y}}' \gets \argmax_k \bar{p}_k$ \Comment{mask $256\times800$}
+\State $\hat{\mathbf{y}} \gets \operatorname{Resize}_{\text{láng giềng gần nhất}}(\hat{\mathbf{y}}',\ H_0\times W_0)$
+\State \Return $\hat{\mathbf{y}}$
+\end{algorithmic}
+\end{algorithm}
+
+% ------------------------------------------------------------------------------
+% 2.5
+\section{Thiết kế các mô hình so sánh}
+\label{sec:c2_5}
+
+Để đánh giá mô hình đề xuất, nhóm thiết kế hai mô hình so sánh; mỗi mô hình bỏ đi hoặc thay thế một phần của MAIN, nên hiệu số chỉ số giữa MAIN và từng mô hình phản ánh vai trò của phần bị thay đổi (\cref{fig:c2_models_compare}). Để phép so sánh công bằng, cả ba mô hình dùng chung cách chia dữ liệu (cùng mã băm), cùng kích thước ảnh $256\times800$, cùng tiền xử lý và tăng cường, cùng hàm mất mát (\cref{eq:c2_loss}) và cùng cách đánh giá.
+
+\insertfigure[width=0.95\linewidth]{figures/chapter2/c2_models_compare.jpg}{Thành phần của ba mô hình}{fig:c2_models_compare}
+
+\textbf{B1 (YOLO-CNN)} được tạo từ MAIN bằng cách \textbf{bỏ toàn bộ nhánh Swin-Tiny và khối SE}, giữ nguyên backbone YOLO11s, YOLO Neck và đầu phân đoạn. Tại mỗi tỷ lệ, khối hợp nhất chỉ còn hai lớp tích chập chiếu đặc trưng CNN về cùng số kênh như MAIN; khối chiếu này được giữ lại có chủ ý để B1 có cùng dung lượng phần giải mã với MAIN, nên khác biệt giữa hai mô hình chỉ nằm ở nhánh Swin, phép ghép đặc trưng và khối SE. B1 có 8.520.997 tham số, nhẹ hơn MAIN khoảng 4,3 lần. Hiệu số giữa MAIN và B1 trả lời câu hỏi trọng tâm của đề tài: kết hợp YOLO với Vision Transformer có tốt hơn chỉ dùng YOLO hay không, đồng thời cho biết cái giá về tốc độ khi thêm nhánh Swin.
+
+\textbf{B2 (SegFormer-B0)} là mô hình phân đoạn thuần Transformer \cite{xie2021segformer}, đại diện cho hướng tiếp cận không có nhánh CNN, gồm bộ mã hóa phân cấp MiT-B0 (Mix Transformer) bốn stage với 32, 64, 160, 256 kênh, trọng số huấn luyện trước trên ImageNet, và bộ giải mã All-MLP rất nhẹ. Khác với Swin, MiT dùng Overlapping Patch Embedding, Efficient Self-Attention rút ngắn chuỗi khóa và giá trị $R$ lần, và Mix-FFN thay cho mã hóa vị trí cố định. B2 chỉ có 3.715.429 tham số, nhỏ nhất trong ba mô hình. B2 cho biết mô hình lai CNN--Transformer có vượt được một mô hình phân đoạn Transformer chuyên dụng, gọn nhẹ và đã được kiểm chứng rộng rãi hay không. Cần lưu ý rằng B2 được huấn luyện bằng phiên bản trước của quy trình huấn luyện (một tốc độ học chung, không có EMA); khác biệt này được xem xét khi so sánh kết quả ở Chương~\ref{chap:thucnghiem}. \Cref{tab:c2_mohinh} tổng hợp ba mô hình.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp ba mô hình}
+\label{tab:c2_mohinh}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.3cm} >{\raggedright\arraybackslash}X r >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Mô hình} & \textbf{Thành phần} & \textbf{Tham số} & \textbf{Câu hỏi được trả lời} \\
+    \midrule
+    MAIN & YOLO11s + Swin-Tiny song song, hợp nhất + SE, YOLO Neck, đầu phân đoạn & 36.356.427 & Mô hình đề xuất \\
+    B1 & YOLO11s, khối chiếu, YOLO Neck, đầu phân đoạn & 8.520.997 & Nhánh Transformer có giúp ích không? \\
+    B2 & MiT-B0 + All-MLP (SegFormer-B0) & 3.715.429 & Có vượt Transformer phân đoạn chuyên dụng không? \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------
+% 2.6
+\section{Thiết kế ứng dụng minh họa}
+\label{sec:c2_6}
+
+Ứng dụng minh họa cho phép người dùng tải lên một ảnh bề mặt thép và xem ngay kết quả phân đoạn, nhằm kiểm tra mô hình trên ảnh thực tế ngoài tập dữ liệu. Ứng dụng được xây dựng bằng Streamlit \cite{streamlit2026}, thư viện Python cho phép tạo giao diện web trực tiếp từ mã Python mà không cần viết HTML hay JavaScript. Luồng xử lý gồm các bước sau:
+\begin{enumerate}
+    \item Người dùng chọn một trong ba mô hình MAIN, B1, B2 và tải lên ảnh JPG, PNG hoặc BMP; ứng dụng đọc ảnh bằng OpenCV, kiểm tra tính hợp lệ và chuyển từ BGR sang RGB.
+    \item Ảnh được thu nhỏ về $256\times800$ bằng nội suy song tuyến và chuẩn hóa theo \cref{eq:c2_normalize}, giống hệt lúc huấn luyện.
+    \item Mô hình TorchScript tính logits năm kênh trên CPU hoặc GPU; nhãn được lấy theo softmax và argmax, có tùy chọn TTA theo \cref{alg:c2_infer}; mask được phóng về kích thước ảnh gốc bằng nội suy láng giềng gần nhất.
+    \item Hậu xử lý tô màu từng lớp lên ảnh gốc, tính số điểm ảnh và phần trăm diện tích của mỗi lớp, tìm các vùng liên thông để đếm số vùng lỗi, đo chiều dài, chiều rộng, diện tích, hộp bao và độ tin cậy của từng vùng, rồi cắt và phóng to vùng đó.
+    \item Kết quả được hiển thị và có thể tải về dưới dạng ảnh PNG cùng file JSON ghi tên ảnh, cờ có lỗi, và với mỗi lớp là số điểm ảnh, phần trăm diện tích, số vùng và hộp bao.
+\end{enumerate}
+
+Sau khi huấn luyện, mỗi notebook xuất mô hình tốt nhất sang định dạng TorchScript chứa cả kiến trúc lẫn trọng số, nên ứng dụng chỉ cần PyTorch để nạp mô hình, không cần mã nguồn kiến trúc hay thư viện Ultralytics; trước khi lưu, notebook nạp lại file vừa xuất và kiểm tra dự đoán khớp với mô hình gốc trên ít nhất 99,9\% điểm ảnh. Giao diện theo bố cục hai cột của Streamlit: cột trái là thanh điều khiển (chọn mô hình, tải ảnh, bật TTA, chỉnh độ trong suốt lớp màu phủ), cột phải hiển thị ảnh gốc, ảnh phủ màu theo lớp, bảng thống kê, ảnh phóng to và bảng kích thước từng vùng lỗi. Màu của bốn lớp được giữ thống nhất trong toàn bộ báo cáo và ứng dụng: Class 1 màu đỏ, Class 2 màu vàng, Class 3 màu xanh lá và Class 4 màu xanh dương. Kết quả chạy thực tế của ứng dụng được trình bày ở Chương~\ref{chap:thucnghiem}.

@@ -1,0 +1,42 @@
+% ==============================================================================
+% MỞ ĐẦU
+% ==============================================================================
+
+\chapter*{MỞ ĐẦU}
+\addcontentsline{toc}{chapter}{MỞ ĐẦU}
+\markboth{MỞ ĐẦU}{MỞ ĐẦU}
+
+\section*{1. Lý do chọn đề tài}
+
+Trong sản xuất công nghiệp, kiểm tra chất lượng bề mặt là khâu quan trọng, ảnh hưởng đến độ bền, tính thẩm mỹ và độ an toàn của sản phẩm. Với thép tấm, các khuyết tật bề mặt nếu không được phát hiện sớm có thể đi tiếp vào công đoạn gia công sau và làm tăng chi phí xử lý. Nhiều dây chuyền vẫn dựa vào quan sát bằng mắt thường, trong khi cách làm này dễ chịu ảnh hưởng của sự mệt mỏi, khó thống nhất tiêu chuẩn giữa những người kiểm tra và khó đáp ứng tốc độ sản xuất cao.
+
+Bài toán kiểm tra bề mặt đặt ra hai yêu cầu cần cân bằng: xử lý đủ nhanh và đủ nhạy với các lỗi nhỏ, có độ tương phản thấp. Mạng nơ-ron tích chập trong họ mô hình YOLO có lợi thế về tốc độ và khả năng học đặc trưng cục bộ, còn Vision Transformer có khả năng khai thác quan hệ giữa các vùng ảnh. Từ đó, nhóm lựa chọn đề tài \textbf{``\reporttitle''} nhằm nghiên cứu cách kết hợp hai hướng tiếp cận trong cùng một mô hình.
+
+\section*{2. Mục tiêu nghiên cứu}
+
+Mục tiêu tổng quát là xây dựng và đánh giá mô hình phân đoạn khuyết tật bề mặt thép, trong đó đặc trưng từ nhánh CNN của YOLO được kết hợp với đặc trưng từ nhánh Swin Transformer. Các mục tiêu cụ thể gồm:
+\begin{itemize}[leftmargin=1.5cm]
+    \item Hệ thống hóa cơ sở lý thuyết về học sâu, phân đoạn ảnh, YOLO và Vision Transformer.
+    \item Xây dựng quy trình xử lý bộ dữ liệu Severstal Steel Defect Detection \cite{severstal2019}.
+    \item Thiết kế mô hình đề xuất và các mô hình đối chứng trong cùng điều kiện thực nghiệm.
+    \item Đánh giá các mô hình theo chất lượng phân đoạn (mIoU, Dice, Precision, Recall), tốc độ suy luận và số lượng tham số.
+\end{itemize}
+
+\section*{3. Đối tượng và phạm vi nghiên cứu}
+
+\textbf{Đối tượng nghiên cứu} là các khuyết tật trên ảnh bề mặt thép và các mô hình học sâu dùng để xác định vị trí, phân loại những khuyết tật này. \textbf{Phạm vi nghiên cứu} giới hạn ở ảnh tĩnh và bốn lớp khuyết tật được gán nhãn trong bộ dữ liệu Severstal. Đề tài chưa bao gồm việc tích hợp với thiết bị điều khiển trên dây chuyền sản xuất thực tế.
+
+\section*{4. Phương pháp nghiên cứu}
+
+Đề tài kết hợp nghiên cứu tài liệu với thực nghiệm. Phần nghiên cứu tài liệu tổng hợp kiến thức từ các công trình gốc về CNN, YOLO, Vision Transformer và phân đoạn ảnh. Phần thực nghiệm huấn luyện các mô hình trên cùng cách chia dữ liệu, cùng độ phân giải và cùng bộ chỉ số, sau đó so sánh và phân tích các trường hợp dự đoán sai.
+
+\section*{5. Bố cục báo cáo}
+
+Ngoài phần Mở đầu, phần Kết luận và tài liệu tham khảo, báo cáo gồm ba chương:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{\cref{chap:cosolythuyet} -- Cơ sở lý thuyết:} Trình bày kiến thức về kiểm tra bề mặt, học máy, học sâu, phân đoạn ảnh, YOLO và Vision Transformer.
+    \item \textbf{\cref{chap:thietke} -- Phân tích và thiết kế hệ thống:} Phân tích bài toán, bộ dữ liệu, thiết kế quy trình xử lý và kiến trúc các mô hình.
+    \item \textbf{\cref{chap:thucnghiem} -- Triển khai, thực nghiệm và đánh giá:} Trình bày kết quả thực nghiệm, so sánh các mô hình, xây dựng ứng dụng minh họa, đánh giá ưu điểm, hạn chế và đề xuất hướng phát triển.
+\end{itemize}
+Phần Kết luận tóm tắt lại toàn bộ nội dung và kết quả của báo cáo.
+

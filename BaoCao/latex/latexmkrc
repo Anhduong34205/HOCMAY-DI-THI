@@ -1,0 +1,3 @@
+# Bao cao dung fontspec (Times New Roman): bat buoc bien dich bang XeLaTeX
+$pdf_mode = 1;
+$pdflatex = 'xelatex -synctex=1 -interaction=nonstopmode -file-line-error %O %S';

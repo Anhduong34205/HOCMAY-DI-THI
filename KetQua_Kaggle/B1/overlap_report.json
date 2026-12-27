@@ -1,0 +1,47 @@
+{
+  "class_image_counts": [
+    897,
+    247,
+    5150,
+    801
+  ],
+  "class_pixel_counts": [
+    3912129,
+    834471,
+    131306899,
+    27533572
+  ],
+  "clean_images": 5902,
+  "defective_images": 6666,
+  "images_with_pixel_overlap": 0,
+  "multi_class_images": 427,
+  "pairwise_overlap_pixels": [
+    [
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "selected_mode": "multiclass_5ch_softmax",
+  "total_corpus_images": 12568,
+  "total_overlapping_pixels": 0
+}

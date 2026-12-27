@@ -1,0 +1,145 @@
+% ==============================================================================
+% CHƯƠNG 1: CƠ SỞ LÝ THUYẾT
+% ==============================================================================
+
+\chapter{CƠ SỞ LÝ THUYẾT}
+\label{chap:cosolythuyet}
+
+% ------------------------------------------------------------------------------
+\section{Bài toán kiểm tra bề mặt thép và hướng tiếp cận học sâu}
+\label{sec:tongquan_bemat}
+
+Khuyết tật bề mặt là những vùng có hình dạng, kết cấu hoặc màu sắc sai khác so với tiêu chuẩn chất lượng. Với thép tấm, chúng hình thành trong quá trình đúc, cán, làm nguội, vận chuyển hoặc bảo quản, thường gặp là vết xước, vết nứt, rỗ bề mặt, tạp chất và vảy cán. Vết nứt có thể tập trung ứng suất và lan rộng khi chịu tải, rỗ và vết xước sâu tạo điều kiện cho ăn mòn, đồng thời làm giảm chất lượng các công đoạn sơn, mạ hoặc dập. Về mặt thị giác máy tính, khuyết tật thép khó nhận diện vì kích thước thay đổi lớn, độ tương phản thấp so với nền, ranh giới không rõ ràng và dữ liệu mất cân bằng do điểm ảnh lỗi ít hơn nhiều so với nền.
+
+So với kiểm tra thủ công (phụ thuộc kinh nghiệm, khó đồng nhất) và xử lý ảnh truyền thống theo quy tắc (nhạy với ánh sáng, phải chỉnh lại khi đổi vật liệu), học sâu tự học đặc trưng từ ảnh có nhãn và học được các mẫu lỗi đa dạng, đổi lại cần dữ liệu gán nhãn và tài nguyên tính toán. Đề tài chọn hướng này vì khuyết tật thép khó mô tả đầy đủ bằng một tập quy tắc cố định. Trong số các bộ dữ liệu công khai như NEU-DET \cite{he2020neudet}, MVTec AD \cite{bergmann2019mvtec} và Severstal Steel Defect Detection \cite{severstal2019}, báo cáo sử dụng Severstal do nhãn được cung cấp ở mức điểm ảnh.
+
+Học máy là nhánh của trí tuệ nhân tạo nghiên cứu các thuật toán tự rút ra quy luật từ dữ liệu và tổng quát hóa sang dữ liệu chưa gặp \cite{hien2026chuyende,goodfellow2016deeplearning}. Đề tài thuộc nhóm \textit{học có giám sát}, vì mỗi ảnh huấn luyện đều có mặt nạ (mask) cho biết lớp của từng điểm ảnh. Học sâu dựa trên mạng nơ-ron nhiều lớp, trong đó mỗi lớp tạo biểu diễn trừu tượng hơn lớp trước và tham số được cập nhật bằng lan truyền ngược \cite{lecun2015deep}; với ảnh thép, các lớp đầu phản ứng với cạnh và thay đổi độ sáng, còn các lớp sâu tổng hợp thành hình dạng và kết cấu vùng lỗi.
+
+% ------------------------------------------------------------------------------
+\section{Mạng nơ-ron tích chập và bài toán phân đoạn ảnh}
+\label{sec:cnn_phandoan}
+
+Mạng nơ-ron tích chập (CNN) dùng các bộ lọc nhỏ trượt trên ảnh, chia sẻ trọng số giữa mọi vị trí nên ít tham số hơn lớp kết nối đầy đủ; xen kẽ là hàm kích hoạt như $\text{ReLU}(x) = \max(0, x)$ và lớp gộp giúp giảm kích thước không gian \cite{hien2026chuyende}. ResNet bổ sung kết nối tắt để huấn luyện mạng sâu dễ hơn \cite{he2016deep}. CNN khai thác tốt cạnh, góc và kết cấu, nhưng mỗi phép tích chập chỉ quan sát vùng lân cận nhỏ nên phải xếp chồng nhiều lớp mới liên kết được những vùng ảnh cách xa nhau; đây là một lý do để kết hợp CNN với Transformer.
+
+Các bài toán nhận dạng ảnh khác nhau ở mức độ chi tiết của đầu ra (\cref{tab:cac_baitoan}).
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh các bài toán nhận dạng ảnh}
+\label{tab:cac_baitoan}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Bài toán} & \textbf{Đầu ra} & \textbf{Ý nghĩa với ảnh thép} \\
+    \midrule
+    Phân loại ảnh & Nhãn cho toàn ảnh & Cho biết ảnh có lỗi gì, không chỉ ra vị trí \\
+    Phát hiện đối tượng & Hộp giới hạn và nhãn & Khoanh vùng lỗi bằng hình chữ nhật \\
+    Phân đoạn ngữ nghĩa & Nhãn cho từng điểm ảnh & Chỉ ra vị trí, hình dạng và lớp của vùng lỗi \\
+    Phân đoạn thực thể & Mặt nạ riêng cho từng đối tượng & Tách các vết lỗi cùng lớp thành từng thực thể \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+Đề tài theo hướng \textbf{phân đoạn ngữ nghĩa}: với ảnh $H \times W$, mô hình dự đoán mỗi điểm ảnh thuộc nền hay một trong bốn lớp khuyết tật. Từ mặt nạ, hệ thống xác định ảnh có lỗi hay không, lỗi ở đâu (phát hiện) và thuộc lớp nào (phân loại), nên cả hai yêu cầu của đề tài đều được giải quyết. Vì phân đoạn cần đầu ra ở độ phân giải ảnh gốc, mạng tích chập hoàn toàn (FCN) thay lớp kết nối đầy đủ bằng tích chập và tăng kích thước bản đồ đặc trưng \cite{long2015fcn}, còn kiến trúc mã hóa -- giải mã như U-Net \cite{ronneberger2015unet} dùng kết nối tắt chuyển đặc trưng chi tiết từ nhánh mã hóa sang nhánh giải mã để khôi phục ranh giới. Nguyên tắc kết hợp đặc trưng ngữ nghĩa ở lớp sâu với chi tiết ở lớp nông này là nền tảng của phần Neck trong YOLO và bộ giải mã của SegFormer.
+
+% ------------------------------------------------------------------------------
+\section{Mô hình YOLO}
+\label{sec:yolo}
+
+YOLO (You Only Look Once) là họ mô hình phát hiện đối tượng một giai đoạn. Khác với phương pháp hai giai đoạn như Faster R-CNN \cite{ren2015faster}, YOLO xem phát hiện là bài toán hồi quy, dự đoán trực tiếp hộp giới hạn và xác suất lớp trong một lần truyền ảnh qua mạng \cite{redmon2016yolo}. Các phiên bản hiện đại gồm ba khối. \textbf{Backbone} trích xuất đặc trưng ở các mức P3, P4, P5, có kích thước bằng $1/8$, $1/16$ và $1/32$ ảnh đầu vào. \textbf{Neck} tổng hợp đặc trưng giữa các mức: FPN truyền thông tin ngữ nghĩa từ lớp sâu về lớp nông \cite{lin2017fpn}, PAN đưa thông tin vị trí theo chiều ngược lại \cite{liu2018panet}. \textbf{Head} tạo hộp giới hạn, nhãn lớp hoặc mặt nạ tùy nhiệm vụ. Cách tổ chức theo khối cho phép đề tài giữ Backbone và Neck kiểu YOLO, bổ sung nhánh Transformer và thay Head phát hiện bằng đầu phân đoạn.
+
+YOLO11 do Ultralytics phát hành năm 2024, hỗ trợ phát hiện, phân loại và phân đoạn thực thể \cite{khanam2024yolov11}. Như \cref{fig:yolo11}, các khối chính gồm C3k2 (trích xuất đặc trưng theo ý tưởng Cross Stage Partial với chi phí thấp), SPPF (gộp đặc trưng ở nhiều phạm vi cho đối tượng có kích thước đa dạng) và C2PSA (chú ý không gian vào vùng quan trọng).
+
+\insertfiguresrc[width=0.75\linewidth]{figures/chapter1/yolo11_modules.jpg}{Các khối kiến trúc chính và nhiệm vụ của YOLO11}{\cite{khanam2024yolov11}}{fig:yolo11}
+
+Trong năm kích thước n, s, m, l, x, đề tài chọn YOLO11s vì có số kênh đặc trưng gấp đôi YOLO11n nhưng vẫn đủ nhẹ để chạy song song với nhánh Transformer. Do YOLO11-seg thực hiện \textit{phân đoạn thực thể} còn nhãn Severstal phù hợp với \textit{phân đoạn ngữ nghĩa}, đề tài chỉ dùng Backbone và Neck kiểu YOLO cùng một đầu phân đoạn dự đoán lớp cho từng điểm ảnh.
+
+% ------------------------------------------------------------------------------
+\section{Vision Transformer}
+\label{sec:vit}
+
+\subsection{Cơ chế tự chú ý và Vision Transformer}
+\label{subsec:self_attention}
+
+Thành phần cốt lõi của Transformer là cơ chế tự chú ý, cho phép mỗi phần tử trong chuỗi tham chiếu đến mọi phần tử khác \cite{vaswani2017attention}. Từ chuỗi đầu vào, mô hình tạo ba ma trận truy vấn $\mat{Q}$, khóa $\mat{K}$ và giá trị $\mat{V}$:
+\begin{equation}
+    \text{Attention}(\mat{Q}, \mat{K}, \mat{V}) = \text{softmax}\left(\frac{\mat{Q}\mat{K}^{\top}}{\sqrt{d_k}}\right)\mat{V}
+    \label{eq:attention}
+\end{equation}
+trong đó $d_k$ là số chiều véc-tơ khóa; tích $\mat{Q}\mat{K}^{\top}$ đo mức liên quan giữa các phần tử và softmax chuyển kết quả thành trọng số. Chú ý đa đầu (MSA) thực hiện song song $h$ phép chú ý rồi ghép kết quả để học nhiều kiểu quan hệ.
+
+Vision Transformer (ViT) chia ảnh $H \times W \times C$ thành $N = HW/P^2$ mảnh kích thước $P \times P$ (ảnh $224 \times 224$ với $P = 16$ cho 196 mảnh), nhúng tuyến tính từng mảnh, cộng véc-tơ vị trí rồi đưa qua các khối Transformer gồm MSA và MLP \cite{dosovitskiy2021vit}. ViT liên kết được các vùng ảnh ở xa ngay từ lớp đầu, nhưng với phân đoạn có hai hạn chế: chỉ tạo đặc trưng ở một độ phân giải và chi phí tự chú ý tăng theo bình phương số mảnh; ngoài ra ViT thường cần huấn luyện trước trên tập dữ liệu lớn.
+
+\subsection{Swin Transformer và cửa sổ dịch chuyển}
+\label{subsec:swin}
+
+Swin Transformer khắc phục hai hạn chế trên bằng kiến trúc phân cấp và chú ý theo cửa sổ \cite{liu2021swin}. Theo \cref{fig:swin}, ảnh đi qua bốn giai đoạn; từ giai đoạn thứ hai, lớp gộp mảnh (Patch Merging) giảm một nửa chiều cao, chiều rộng và tăng gấp đôi số kênh, tạo đặc trưng ở các mức $1/4$, $1/8$, $1/16$, $1/32$ như CNN. Swin-Tiny có số kênh ban đầu $C = 96$ và số khối ở bốn giai đoạn lần lượt là 2, 2, 6, 2.
+
+\insertfiguresrc[width=\linewidth]{figures/chapter1/swin_architecture.jpg}{Kiến trúc Swin-Tiny và hai khối Swin Transformer liên tiếp}{\cite{liu2021swin}}{fig:swin}
+
+Tự chú ý được giới hạn trong từng cửa sổ $M \times M$ mảnh, với $M = 7$ theo mặc định. Với bản đồ đặc trưng $h \times w$ mảnh, chi phí của hai cách là:
+\begin{align}
+    \Omega(\text{MSA})   &= 4hwC^2 + 2(hw)^2C \label{eq:cost_msa}\\
+    \Omega(\text{W-MSA}) &= 4hwC^2 + 2M^2hwC \label{eq:cost_wmsa}
+\end{align}
+Khi $M$ cố định, chi phí W-MSA chỉ tăng tuyến tính theo số mảnh, có ý nghĩa với ảnh thép có chiều dài lớn. Để các cửa sổ trao đổi thông tin, Swin xen kẽ khối cửa sổ thông thường (W-MSA) với khối dịch cửa sổ khoảng một nửa kích thước (SW-MSA) như \cref{fig:swin_window}.
+
+\insertfiguresrc[width=0.72\linewidth]{figures/chapter1/swin_window.jpg}{Cơ chế cửa sổ dịch chuyển trong Swin Transformer}{\cite{liu2021swin}}{fig:swin_window}
+
+Ba mức $1/8$, $1/16$, $1/32$ của Swin-Tiny tương ứng với P3, P4, P5 của YOLO, thuận lợi cho việc hợp nhất; đây là lý do đề tài chọn Swin-Tiny thay cho ViT gốc làm nhánh Transformer.
+
+\subsection{SegFormer}
+\label{subsec:segformer}
+
+SegFormer là mô hình phân đoạn ngữ nghĩa gồm bộ mã hóa Transformer phân cấp và bộ giải mã chỉ gồm các lớp MLP \cite{xie2021segformer}. Theo \cref{fig:segformer}, bộ mã hóa Mix Transformer (MiT) tạo đặc trưng ở bốn mức và không dùng mã hóa vị trí nên linh hoạt khi kích thước ảnh thay đổi; bộ giải mã đưa các đặc trưng về cùng số kênh và kích thước, ghép lại rồi dự đoán lớp cho từng điểm ảnh. Trong các phiên bản B0 đến B5, SegFormer-B0 nhẹ nhất và được dùng làm mô hình đối chứng đại diện cho hướng phân đoạn dựa trên Transformer.
+
+\insertfiguresrc[width=0.9\linewidth]{figures/chapter1/segformer_architecture.jpg}{Kiến trúc SegFormer}{\cite{xie2021segformer}}{fig:segformer}
+
+% ------------------------------------------------------------------------------
+\section{Kết hợp đặc trưng và cơ chế chú ý kênh}
+\label{sec:fusion_se}
+
+\subsection{Kết hợp đặc trưng CNN và Transformer}
+\label{subsec:fusion}
+
+CNN và Transformer có điểm mạnh bổ sung cho nhau (\cref{tab:cnn_transformer}).
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh đặc điểm của CNN và Swin Transformer}
+\label{tab:cnn_transformer}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Tiêu chí} & \textbf{CNN (nhánh YOLO)} & \textbf{Swin Transformer} \\
+    \midrule
+    Phép toán chính & Tích chập & Tự chú ý theo cửa sổ \\
+    Đặc trưng nổi bật & Cạnh, kết cấu, chi tiết cục bộ & Quan hệ giữa các vùng ảnh \\
+    Trọng số khi suy luận & Bộ lọc cố định sau huấn luyện & Trọng số chú ý thay đổi theo nội dung ảnh \\
+    Vai trò kỳ vọng với ảnh thép & Giữ chi tiết của lỗi nhỏ, mảnh & Liên kết các phần của lỗi kéo dài \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+Đặc trưng hai nhánh được hợp nhất tại từng mức phân giải $i$, trong đó đặc trưng Swin được căn chỉnh trước khi ghép:
+\begin{equation}
+    \mat{F}_i = \text{Conv}_{1\times1}\Big(\text{Concat}\big(\mat{F}_i^{\text{YOLO}},\, \text{Align}(\mat{F}_i^{\text{Swin}})\big)\Big)
+    \label{eq:fusion}
+\end{equation}
+với $\text{Align}$ đưa về cùng kích thước không gian và số kênh phù hợp, $\text{Concat}$ ghép theo chiều kênh và tích chập $1 \times 1$ trộn thông tin hai nguồn. Nhánh thứ hai làm tăng tham số và chi phí tính toán, nên hiệu quả của cách kết hợp cần được kiểm chứng bằng thực nghiệm.
+
+\subsection{Khối Squeeze-and-Excitation (SE)}
+\label{subsec:se}
+
+Sau khi ghép, không phải kênh nào cũng hữu ích như nhau. Khối Squeeze-and-Excitation (SE) giúp mạng tự học mức độ quan trọng của từng kênh \cite{hu2018senet}. Theo \cref{fig:se}, bước \textit{nén} lấy trung bình kênh thứ $c$ thành $z_c$, bước \textit{kích thích} đưa $\vect{z}$ qua hai lớp kết nối đầy đủ để tính trọng số kênh, và bước \textit{điều chỉnh} nhân từng kênh với trọng số tương ứng:
+\begin{equation}
+    \begin{gathered}
+    z_c = \frac{1}{H \times W} \sum_{i=1}^{H} \sum_{j=1}^{W} u_c(i,j), \qquad
+    \vect{s} = \sigma\big(\mat{W}_2\, \delta(\mat{W}_1 \vect{z})\big), \\
+    \tilde{\vect{x}}_c = s_c \cdot \vect{u}_c
+    \end{gathered}
+    \label{eq:se}
+\end{equation}
+với $\delta$ là hàm ReLU và $\sigma$ là hàm sigmoid.
+
+\insertfiguresrc[width=0.9\linewidth]{figures/chapter1/se_block.jpg}{Cấu trúc khối Squeeze-and-Excitation}{\cite{hu2018senet}}{fig:se}
+
+Trong mô hình đề xuất, khối SE đặt sau bước hợp nhất để điều chỉnh mức đóng góp của các kênh từ hai nhánh. SE là chú ý theo kênh, khác với tự chú ý giữa các vùng ảnh của Swin, nên hai thành phần không thay thế nhau. Cách ghép các thành phần thành hệ thống hoàn chỉnh được trình bày trong \cref{chap:thietke}.

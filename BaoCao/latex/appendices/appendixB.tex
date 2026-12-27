@@ -1,0 +1,46 @@
+% ==============================================================================
+% PHỤ LỤC B: HƯỚNG DẪN CÀI ĐẶT VÀ VẬN HÀNH
+% ==============================================================================
+
+\chapter{HƯỚNG DẪN CÀI ĐẶT VÀ VẬN HÀNH}
+\label{app:installation}
+
+\section{Yêu cầu hệ thống}
+
+Để triển khai và vận hành ứng dụng AI, hệ thống cần đáp ứng các yêu cầu tối thiểu sau:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Hệ điều hành:} Windows 10/11 64-bit, Ubuntu 20.04+ hoặc macOS 12+.
+    \item \textbf{Python:} Phiên bản 3.9 trở lên (khuyến nghị 3.10 hoặc 3.11).
+    \item \textbf{Bộ nhớ RAM:} Tối thiểu 8 GB RAM (khuyến nghị 16 GB).
+    \item \textbf{Card đồ họa (Tùy chọn):} GPU NVIDIA hỗ trợ CUDA Compute Capability 7.0+.
+\end{itemize}
+
+\section{Các bước cài đặt môi trường}
+
+\subsection{Bước 1: Khởi tạo môi trường ảo (Virtual Environment)}
+Mở terminal và thực thi các câu lệnh sau để tạo và kích hoạt môi trường ảo:
+\begin{lstlisting}[language=bash, caption={Tạo và kích hoạt môi trường ảo Python}]
+# Tạo môi trường ảo tên là .venv
+python -m venv .venv
+
+# Kích hoạt trên Windows (PowerShell):
+.venv\Scripts\Activate.ps1
+
+# Kích hoạt trên Linux/macOS:
+source .venv/bin/activate
+\end{lstlisting}
+
+\subsection{Bước 2: Cài đặt các thư viện cần thiết}
+Cài đặt toàn bộ dependencies thông qua tệp \texttt{requirements.txt}:
+\begin{lstlisting}[language=bash, caption={Cài đặt gói phụ thuộc bằng pip}]
+pip install --upgrade pip
+pip install -r requirements.txt
+\end{lstlisting}
+
+\section{Khởi chạy ứng dụng giao diện}
+
+Sau khi hoàn tất cài đặt, khởi chạy module giao diện người dùng bằng lệnh:
+\begin{lstlisting}[language=bash, caption={Lệnh khởi chạy ứng dụng giao diện}]
+python -m streamlit run ui/app.py
+\end{lstlisting}
+Sau đó truy cập vào trình duyệt web tại địa chỉ cục bộ: \url{http://localhost:8501}.

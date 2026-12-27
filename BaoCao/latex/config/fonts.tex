@@ -1,0 +1,24 @@
+% ==============================================================================
+% CONFIG: FONTS.TEX
+% CẤU HÌNH FONT CHỮ: TIMES NEW ROMAN CHO VĂN BẢN CHÍNH
+% Biên dịch bằng XeLaTeX.
+% ==============================================================================
+
+% Font văn bản chính (Roman / Serif)
+% Dùng Times New Roman; nếu máy biên dịch không có thì dùng TeX Gyre Termes (cùng kiểu Times)
+\IfFontExistsTF{Times New Roman}{%
+    \setmainfont{Times New Roman}[Ligatures = TeX]%
+}{%
+    \setmainfont{TeX Gyre Termes}[Ligatures = TeX]%
+}
+
+% Font không chân (Sans Serif)
+\setsansfont{Latin Modern Sans}[
+    Ligatures = TeX
+]
+
+% Font đơn khoảng cách (Monospace) cho mã nguồn và URL
+\setmonofont{Latin Modern Mono}[
+    Scale = 0.9,
+    Ligatures = TeX
+]

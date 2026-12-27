@@ -1,0 +1,416 @@
+% ==============================================================================
+% CHƯƠNG 3: TRIỂN KHAI, THỰC NGHIỆM VÀ ĐÁNH GIÁ
+% Toàn bộ số liệu MAIN, B1, B2 là kết quả thật từ các notebook đã chạy trên Kaggle
+% (file result_<ID>.json, metrics_<ID>.csv, per_class_<ID>.csv).
+% Bản rút gọn; bản đầy đủ lưu ở bao-cao-latex_ban_day_du_107trang.
+% Phần Kết luận (tóm tắt) nằm ở frontmatter/conclusion.tex.
+% ==============================================================================
+
+\chapter{TRIỂN KHAI, THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+\label{chap:thucnghiem}
+
+Chương này trình bày môi trường thực nghiệm, các chỉ số đánh giá, kết quả huấn luyện và kiểm thử của mô hình đề xuất MAIN cùng các mô hình so sánh đã thiết kế ở \cref{chap:thietke}, ứng dụng minh họa, sau đó đánh giá ưu điểm, hạn chế và đề xuất hướng phát triển của đề tài. Ba mô hình MAIN, B1 và B2 đều được huấn luyện và đánh giá trong cùng điều kiện dữ liệu và cách đo.
+
+% ------------------------------------------------------------------------------
+% 3.1
+\section{Môi trường và thiết lập thực nghiệm}
+\label{sec:c3_1}
+
+% 3.1.1
+\subsection{Phần cứng và thư viện}
+\label{subsec:c3_1_1}
+
+Toàn bộ quá trình huấn luyện và đánh giá được thực hiện trên Kaggle Notebook (giới hạn khoảng 12 giờ mỗi phiên) với 2 $\times$ NVIDIA Tesla T4, Python 3.13, PyTorch 2.11 (CUDA 13.0), torchvision (Swin-Tiny), Ultralytics (YOLO11s) và Hugging Face Transformers (SegFormer-B0). Huấn luyện dùng \texttt{nn.DataParallel} trên 2 GPU với độ chính xác hỗn hợp (AMP); mô hình được triển khai dưới dạng TorchScript, chạy trên CPU hoặc GPU.
+
+% 3.1.2
+\subsection{Dữ liệu thực nghiệm}
+\label{subsec:c3_1_2}
+
+Dữ liệu thực nghiệm là 12.568 ảnh có nhãn của bộ Severstal, được chia theo tỷ lệ 70/15/15 bằng phân tầng đa nhãn lặp với seed 42 như đã thiết kế ở \cref{subsec:c2_3_2}. Số ảnh của từng tập được trình bày trong \cref{tab:c2_chiatap}: 8.798 ảnh huấn luyện, 1.885 ảnh kiểm định và 1.885 ảnh kiểm thử. Mọi notebook đều kiểm tra cùng một mã băm của danh sách chia tập trước khi huấn luyện, bảo đảm các mô hình được đánh giá trên đúng cùng một tập kiểm thử.
+
+Vì các chỉ số được tính ở mức điểm ảnh, \cref{tab:c3_test_px} thống kê thêm số điểm ảnh thật của từng lớp trong tập kiểm thử ở độ phân giải $256\times800$. Lớp nền chiếm khoảng 97\% số điểm ảnh, còn Class 2 chỉ có 50.952 điểm ảnh, tức khoảng 0,013\%. Con số này cho thấy chỉ cần sai lệch vài nghìn điểm ảnh ở Class 2 là IoU của lớp này đã thay đổi đáng kể.
+
+\begin{table}[htbp]
+\centering
+\caption{Số điểm ảnh nhãn theo lớp trong tập kiểm thử}
+\label{tab:c3_test_px}
+\begin{tabular}{lrr}
+    \toprule
+    \textbf{Lớp} & \textbf{Số điểm ảnh} & \textbf{Tỷ lệ (\%)} \\
+    \midrule
+    Nền & 374.538.955 & 97,018 \\
+    Class 1 & 311.537 & 0,081 \\
+    Class 2 & 50.952 & 0,013 \\
+    Class 3 & 9.237.798 & 2,393 \\
+    Class 4 & 1.908.758 & 0,494 \\
+    \midrule
+    Tổng & 386.048.000 & 100,000 \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+% 3.1.3
+\subsection{Tham số huấn luyện}
+\label{subsec:c3_1_3}
+
+Siêu tham số chính được trình bày trong \cref{tab:c3_sieuthamso}. MAIN và B1 dùng cùng quy trình huấn luyện mô tả ở \cref{subsec:c2_4_7}, giới hạn ở 20 epoch (11.000 bước tối ưu) để vừa hạn mức GPU của Kaggle. Riêng B2 được huấn luyện bằng phiên bản trước của quy trình: một tốc độ học chung, suy giảm trọng số nhỏ hơn, không dùng EMA và chạy 30 epoch; khác biệt này được tính đến ở \cref{subsec:c3_4_3}. Các mô hình đều dùng warmup tuyến tính 2 epoch rồi cosine, tối thiểu 10 epoch trước khi xét dừng sớm, cắt chuẩn gradient 2,0, AMP, seed 42 và tăng cường dữ liệu gồm lật ngang, lật dọc ($p=0{,}5$), độ sáng/tương phản ($p=0{,}2$). Trọng số lớp là giá trị thực tế được notebook tính ra từ tập huấn luyện theo \cref{eq:c2_class_weight}; Class 2 chạm ngưỡng trên 6,0 do là lớp hiếm nhất.
+
+\begin{table}[htbp]
+\centering
+\caption{Siêu tham số huấn luyện}
+\label{tab:c3_sieuthamso}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Tham số} & \textbf{MAIN, B1} & \textbf{B2 (SegFormer-B0)} \\
+    \midrule
+    Kích thước ảnh vào & \multicolumn{2}{>{\raggedright\arraybackslash}p{\dimexpr\textwidth-4.6cm-6\tabcolsep\relax}}{$256\times800$ (thu nhỏ từ $256\times1600$)} \\
+    Batch size & \multicolumn{2}{>{\raggedright\arraybackslash}p{\dimexpr\textwidth-4.6cm-6\tabcolsep\relax}}{16 (khoảng 8 ảnh mỗi GPU), 550 bước mỗi epoch} \\
+    Số epoch tối đa & 20 (11.000 bước) & 30 (16.500 bước) \\
+    Dừng sớm & \multicolumn{2}{>{\raggedright\arraybackslash}p{\dimexpr\textwidth-4.6cm-6\tabcolsep\relax}}{Theo mIoU-4 lớp trên tập kiểm định, kiên nhẫn 6 epoch, ngưỡng $5\times10^{-4}$} \\
+    Bộ tối ưu & AdamW, hai nhóm tốc độ học & AdamW, một tốc độ học \\
+    Tốc độ học & Khối mới $3\times10^{-4}$; backbone $1\times10^{-4}$ & $3\times10^{-4}$ \\
+    Suy giảm trọng số & $10^{-2}$ (không áp cho chuẩn hóa, bias) & $10^{-4}$ \\
+    EMA trọng số & Có ($d=0{,}999$, $\tau=2000$) & Không \\
+    Hàm mất mát & \multicolumn{2}{>{\raggedright\arraybackslash}p{\dimexpr\textwidth-4.6cm-6\tabcolsep\relax}}{$0{,}5\,\mathcal{L}_{\text{CE}}$ có trọng số lớp $+\ 0{,}5\,\mathcal{L}_{\text{Dice}}$ (\cref{eq:c2_loss})} \\
+    Trọng số lớp (nền, C1--C4) & \multicolumn{2}{>{\raggedright\arraybackslash}p{\dimexpr\textwidth-4.6cm-6\tabcolsep\relax}}{$(1{,}00;\ 4{,}13;\ 6{,}00;\ 1{,}20;\ 2{,}08)$} \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------
+% 3.2
+\section{Các chỉ số đánh giá}
+\label{sec:c3_2}
+
+Tất cả chỉ số chất lượng được tính ở mức điểm ảnh trên mask $256\times800$, theo cách \textbf{cộng dồn toàn tập}: số điểm ảnh đúng, sai của mỗi lớp được cộng qua toàn bộ 1.885 ảnh kiểm thử thành một ma trận nhầm lẫn $5\times5$ rồi mới tính chỉ số, tránh việc các ảnh không có lỗi (gần một nửa tập kiểm thử) làm lệch trung bình theo ảnh. Với lớp $c$, gọi $TP_c$, $FP_c$, $FN_c$ lần lượt là số điểm ảnh dự đoán đúng là lớp $c$, dự đoán nhầm thành lớp $c$ và bỏ sót lớp $c$:
+\begin{equation}
+    \text{IoU}_c = \frac{TP_c}{TP_c + FP_c + FN_c}, \qquad
+    \text{mIoU}_4 = \frac{1}{4}\sum_{c=1}^{4}\text{IoU}_c.
+    \label{eq:c3_iou}
+\end{equation}
+\textbf{mIoU-4 lớp} là \textbf{chỉ số chính} của báo cáo, \textit{không tính lớp nền}: nền chiếm khoảng 97\% số điểm ảnh và IoU của nền luôn xấp xỉ 0,99 ở mọi mô hình, nếu đưa vào sẽ kéo chỉ số lên và che đi khác biệt thực sự ở các lớp lỗi; mIoU-5 lớp (có nền) chỉ được báo cáo để tham khảo. Các chỉ số phụ là Dice, Precision và Recall, lấy trung bình macro trên bốn lớp lỗi:
+\begin{equation}
+    \text{Dice}_c = \frac{2\,TP_c}{2\,TP_c + FP_c + FN_c}, \qquad
+    \text{Precision}_c = \frac{TP_c}{TP_c + FP_c}, \qquad
+    \text{Recall}_c = \frac{TP_c}{TP_c + FN_c}.
+    \label{eq:c3_dice}
+\end{equation}
+Dice luôn cùng chiều với IoU theo quan hệ $\text{Dice} = 2\,\text{IoU}/(1 + \text{IoU})$ nhưng cho giá trị cao hơn và phạt nhẹ hơn các vùng lệch nhỏ. Precision thấp nghĩa là \textit{báo nhầm} nhiều (tấm thép tốt bị đánh dấu lỗi), còn Recall thấp nghĩa là \textit{bỏ sót} lỗi, thường gây hậu quả nặng hơn. Độ chính xác điểm ảnh chỉ mang tính tham khảo vì, như đã phân tích ở \cref{subsec:c2_2_3}, một mô hình dự đoán toàn nền đã đạt trên 96\%.
+
+Tốc độ suy luận được đo trên một GPU Tesla T4, batch size 1, ảnh $3\times256\times800$, bật AMP: chạy 20 lần làm nóng rồi đo 100 lần, đồng bộ GPU (\texttt{torch.cuda.synchronize}) trước và sau mỗi lần đo; thời gian chỉ gồm lan truyền tiến, không gồm đọc ảnh và tiền xử lý. FPS bằng 1000 chia cho độ trễ trung bình (ms). Độ phức tạp được đánh giá qua số tham số, dung lượng checkpoint và bộ nhớ GPU cực đại khi suy luận.
+
+% ------------------------------------------------------------------------------
+% 3.3
+\section{Kết quả thực nghiệm}
+\label{sec:c3_3}
+
+% 3.3.1
+\subsection{Quá trình huấn luyện}
+\label{subsec:c3_3_1}
+
+MAIN và B1 đều chạy đủ 20 epoch, không dừng sớm. Do giới hạn RAM của Kaggle, mỗi mô hình được huấn luyện qua hai phiên; phiên sau nạp lại toàn bộ trạng thái (trọng số, bản EMA, bộ tối ưu, bộ lập lịch, bộ co giãn AMP) và kiểm tra mã băm chia tập cùng mã băm cấu hình, nên tương đương một lần chạy liên tục. \Cref{fig:c3_curve_MAIN} trình bày đường cong huấn luyện của MAIN: hàm mất mát huấn luyện giảm từ 1,008 xuống 0,137, mất mát kiểm định giảm từ 0,886 xuống khoảng 0,190 và đi ngang từ epoch 14; mIoU-4 kiểm định đạt đỉnh \textbf{0,5285 tại epoch 15}, tổng thời gian khoảng 5,4 giờ. B1 tăng chậm hơn ở giai đoạn đầu (vượt 0,45 ở epoch 10, trong khi MAIN vượt mức này ngay ở epoch 7) nhưng đạt đỉnh \textbf{0,5366 tại epoch 18}, tổng thời gian khoảng 3,7 giờ. B2 đạt đỉnh 0,5337 tại epoch 24, tổng thời gian khoảng 3,9 giờ cho 30 epoch.
+
+\insertfigure[width=\linewidth]{figures/chapter3/c3_curve_MAIN.jpg}{Đường cong huấn luyện của MAIN}{fig:c3_curve_MAIN}
+
+Cần lưu ý rằng \textbf{trên tập kiểm định, B1 (0,5366) và B2 (0,5337) nhỉnh hơn MAIN (0,5285)}, nhưng trên tập kiểm thử thứ tự lại đảo ngược (\cref{subsec:c3_3_2}). Chênh lệch giữa ba mô hình trên cả hai tập chỉ khoảng 0,01, cho thấy chất lượng khá sát nhau và thứ hạng có thể thay đổi theo tập ảnh đánh giá.
+
+% 3.3.2
+\subsection{Kết quả tổng hợp}
+\label{subsec:c3_3_2}
+
+\Cref{tab:c3_tonghop} tổng hợp chất lượng phân đoạn trên tập kiểm thử, tính một lần duy nhất bằng checkpoint tốt nhất theo tập kiểm định, không dùng TTA.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả trên tập kiểm thử}
+\label{tab:c3_tonghop}
+\begin{tabular}{lcccccc}
+    \toprule
+    \textbf{Mô hình} & \textbf{mIoU-4} & \textbf{mIoU-5} & \textbf{Macro Dice} & \textbf{Precision} & \textbf{Recall} & \textbf{Pixel Acc.} \\
+    \midrule
+    MAIN (đề xuất) & \textbf{0,5525} & \textbf{0,6392} & \textbf{0,7069} & \textbf{0,6826} & \textbf{0,7368} & 0,9863 \\
+    B1: YOLO11s & 0,5378 & 0,6275 & 0,6929 & 0,6717 & 0,7264 & \textbf{0,9866} \\
+    B2: SegFormer-B0 & 0,5415 & 0,6304 & 0,6984 & 0,6723 & 0,7299 & 0,9859 \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+MAIN đạt mIoU-4 lớp cao nhất, \textbf{0,5525}, hơn B1 0,0147 (khoảng 2,7\% tương đối) và hơn B2 0,0110 (khoảng 2,0\% tương đối), đồng thời dẫn đầu ở Macro Dice, Precision và Recall, tức là giảm cả báo nhầm lẫn bỏ sót. Độ chính xác điểm ảnh của ba mô hình gần như bằng nhau (0,986) do bị lớp nền chi phối.
+
+Notebook của MAIN và B1 còn đánh giá thêm với TTA lật ảnh (trung bình xác suất của ảnh gốc, lật ngang, lật dọc, lật cả hai chiều). Kết quả bổ sung ở \cref{tab:c3_tta} cho thấy TTA tăng mIoU-4 của cả hai mô hình khoảng 0,018, chủ yếu nhờ Class 2, và MAIN vẫn hơn B1 0,0146. Kết quả B2 có TTA không được ghi lại nên không đưa vào bảng.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả khi dùng TTA}
+\label{tab:c3_tta}
+\begin{tabular}{lcccccc}
+    \toprule
+    \textbf{Mô hình} & \textbf{mIoU-4} & \textbf{Macro Dice} & \textbf{IoU C1} & \textbf{IoU C2} & \textbf{IoU C3} & \textbf{IoU C4} \\
+    \midrule
+    MAIN (đề xuất) & \textbf{0,5707} & \textbf{0,7227} & \textbf{0,4441} & \textbf{0,5366} & \textbf{0,6388} & 0,6633 \\
+    B1: YOLO11s & 0,5561 & 0,7094 & 0,4309 & 0,4863 & 0,6380 & \textbf{0,6694} \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+Hiệu năng tính toán được trình bày trong \cref{tab:c3_tocdo}, đo trên GPU Tesla T4 với batch 1, ảnh $256\times800$ và AMP. Độ trễ ổn định: trung vị và phân vị 95 lần lượt là 29,34 ms và 31,52 ms với MAIN, 13,76 ms và 15,61 ms với B1, 12,39 ms và 13,50 ms với B2. MAIN chậm hơn B1 khoảng 2,1 lần và chậm hơn B2 khoảng 2,4 lần do chạy hai backbone song song, nhưng vẫn đạt khoảng 34 ảnh mỗi giây trên GPU T4.
+
+\begin{table}[htbp]
+\centering
+\caption{Độ phức tạp và tốc độ suy luận}
+\label{tab:c3_tocdo}
+\begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{Mô hình} & \textbf{Tham số} & \textbf{Checkpoint (MB)} & \textbf{Độ trễ (ms)} & \textbf{FPS} & \textbf{VRAM (MB)} \\
+    \midrule
+    MAIN (đề xuất) & 36.356.427 & 139,20 & 29,74 & 33,62 & 269,13 \\
+    B1: YOLO11s & 8.520.997 & 32,74 & 14,14 & 70,74 & 148,30 \\
+    B2: SegFormer-B0 & 3.715.429 & 14,24 & 12,54 & 79,76 & 187,61 \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+% 3.3.3
+\subsection{Kết quả theo từng lớp khuyết tật}
+\label{subsec:c3_3_3}
+
+\Cref{tab:c3_theolop} trình bày IoU và Dice của từng lớp lỗi trên tập kiểm thử.
+
+\begin{table}[htbp]
+\centering
+\caption{IoU và Dice theo từng lớp}
+\label{tab:c3_theolop}
+\begin{tabular}{lcccccccc}
+    \toprule
+    \multirow{2}{*}{\textbf{Mô hình}} & \multicolumn{2}{c}{\textbf{Class 1}} & \multicolumn{2}{c}{\textbf{Class 2}} & \multicolumn{2}{c}{\textbf{Class 3}} & \multicolumn{2}{c}{\textbf{Class 4}} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    & IoU & Dice & IoU & Dice & IoU & Dice & IoU & Dice \\
+    \midrule
+    MAIN & \textbf{0,4330} & \textbf{0,6044} & \textbf{0,4877} & \textbf{0,6556} & 0,6322 & 0,7747 & 0,6570 & 0,7930 \\
+    B1 & 0,4287 & 0,6001 & 0,4307 & 0,6021 & \textbf{0,6342} & \textbf{0,7761} & \textbf{0,6575} & \textbf{0,7934} \\
+    B2 & 0,4273 & 0,5987 & \textbf{0,4877} & \textbf{0,6556} & 0,6249 & 0,7691 & 0,6263 & 0,7702 \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+Thứ tự chất lượng các lớp giống nhau ở cả ba mô hình và phản ánh đúng đặc điểm dữ liệu đã phân tích ở \cref{subsec:c2_2_2}: Class 3 và Class 4 đạt IoU cao nhất (0,62--0,66) nhờ có nhiều dữ liệu (Class 3) hoặc vùng lỗi lớn với kết cấu rõ (Class 4), còn Class 1 và Class 2 là hai lớp có vết nhỏ, hiếm, chỉ đạt IoU 0,43--0,49.
+
+So sánh giữa các mô hình, \textbf{Class 2 là nơi MAIN cải thiện rõ nhất so với B1:} IoU tăng từ 0,4307 lên 0,4877 (+0,057, khoảng 13\% tương đối); Recall của hai mô hình gần như bằng nhau (0,75) nhưng Precision của MAIN cao hơn hẳn (0,5820 so với 0,5031), nghĩa là nhánh Swin giúp giảm đáng kể số vùng bị báo nhầm thành Class 2. MAIN và B2 (cũng có thành phần Transformer) có IoU Class 2 trùng nhau ở bốn chữ số thập phân (0,4877). Ở Class 1, ba mô hình gần như ngang nhau (0,427--0,433), mức chênh nhỏ hơn 0,005, chưa đủ để kết luận. Ở Class 3 và Class 4, MAIN và B1 chênh dưới 0,002 và đều cao hơn B2, nhất là ở Class 4 (0,657 so với 0,626).
+
+% 3.3.4
+\subsection{Kết quả trực quan}
+\label{subsec:c3_3_4}
+
+Ba mô hình được chạy trên cùng các ảnh của bộ dữ liệu và so với mask nhãn thật giải mã từ file \texttt{train.csv} gốc. Mỗi hình gồm năm hàng: ảnh gốc, nhãn thật, dự đoán của MAIN, B1 và B2 (đỏ: Class 1, vàng: Class 2, xanh lá: Class 3, xanh dương: Class 4); tiêu đề mỗi hàng ghi IoU trung bình trên ảnh đó. Các ảnh được chọn theo các tình huống chẩn đoán (nhiều lớp, lỗi nhỏ, lỗi diện rộng, báo nhầm, bỏ sót), không phải chọn ngẫu nhiên, nên chỉ dùng để minh họa hành vi của mô hình.
+
+\insertfigure[width=\linewidth]{figures/chapter3/c3_compare_db4867ee8.jpg}{So sánh ba mô hình trên ảnh db4867ee8}{fig:c3_cmp_db48}
+
+\insertfigure[width=\linewidth]{figures/chapter3/c3_compare_ec0e3a1c2.jpg}{So sánh ba mô hình trên ảnh ec0e3a1c2}{fig:c3_cmp_ec0e}
+
+\begin{itemize}
+    \item Với lỗi lớn và rõ (0030401a5, 6eeaaa295), cả ba mô hình đều khoanh vùng tốt, IoU trên 0,78.
+    \item Ở ảnh nhiều lớp db4867ee8 (\cref{fig:c3_cmp_db48}), MAIN và B1 khoanh đúng vết Class 1 (IoU lớp khoảng 0,69) còn B2 bỏ sót vết này, và \textbf{không mô hình nào phát hiện được vết Class 2} ngay phía trên. Với vạch Class 3 mảnh chạy dọc ảnh, B1 khoanh gần trọn vạch (IoU lớp 0,83), B2 khoanh được một phần, còn MAIN chỉ giữ lại vài điểm nhỏ, nên IoU trên ảnh của MAIN (0,24) thấp hơn B1 (0,51). Đây là ví dụ cho thấy MAIN không vượt trội trên mọi ảnh.
+    \item Ảnh ec0e3a1c2 (\cref{fig:c3_cmp_ec0e}) minh họa rõ \textbf{đặc thù của nhãn Severstal}: nhãn chỉ đánh dấu một vết nhỏ, trong khi ảnh có hai vạch tối dọc rất rõ không được gán nhãn. Cả ba mô hình đều khoanh hai vạch này là Class 3 và đều bỏ qua vết nhỏ được gán nhãn, nên IoU trên ảnh gần bằng 0 dù dự đoán khá hợp lý về mặt thị giác.
+\end{itemize}
+
+Trên các ảnh minh họa, không có mô hình nào tốt nhất ở mọi ảnh và IoU trên từng ảnh dao động rất mạnh. Vì vậy, kết luận về chất lượng mô hình cần dựa trên chỉ số cộng dồn trên toàn bộ 1.885 ảnh kiểm thử ở \cref{tab:c3_tonghop,tab:c3_theolop}.
+
+% ------------------------------------------------------------------------------
+% 3.4
+\section{So sánh và thảo luận}
+\label{sec:c3_4}
+
+Mỗi phép so sánh trả lời một câu hỏi riêng (\cref{tab:c2_mohinh}). Vì các mô hình dùng chung tập dữ liệu, tiền xử lý, hàm mất mát và cách đánh giá, hiệu số chỉ số phản ánh chủ yếu ảnh hưởng của phần kiến trúc khác nhau. Tuy nhiên, mỗi mô hình mới được huấn luyện một lần với seed 42, nên các chênh lệch nhỏ (dưới khoảng 0,005 mIoU) cần được diễn giải thận trọng vì có thể nằm trong dao động ngẫu nhiên của quá trình huấn luyện.
+
+% 3.4.1
+\subsection{Ảnh hưởng của nhánh Swin và khối SE}
+\label{subsec:c3_4_1}
+
+MAIN và B1 có chung backbone YOLO11s, neck, đầu phân đoạn, hàm mất mát và quy trình huấn luyện; MAIN có thêm nhánh Swin-Tiny song song cùng bốn khối hợp nhất có SE, tăng khoảng 27,8 triệu tham số. Từ \cref{tab:c3_theolop}, gần như toàn bộ mức tăng mIoU-4 (+0,0147) đến từ Class 2: riêng lớp này đóng góp $+0{,}057/4 \approx +0{,}014$, trong khi ở Class 3 và Class 4 MAIN không tốt hơn B1. Ngược với dự đoán ban đầu rằng ngữ cảnh rộng của Swin sẽ giúp các lớp lỗi lớn, có thể giải thích rằng với lỗi lớn, đặc trưng CNN của YOLO11s đã đủ để khoanh vùng, còn với Class 2 là lớp hiếm và dễ nhầm với vết bẩn, đặc trưng toàn cục của Swin giúp phân biệt tốt hơn (Precision Class 2 tăng từ 0,50 lên 0,58). Xu hướng này giữ nguyên khi dùng TTA (\cref{tab:c3_tta}): MAIN hơn B1 0,0146 mIoU-4, trong đó Class 2 hơn 0,050. Chi phí là số tham số tăng khoảng 4,3 lần, độ trễ tăng khoảng 2,1 lần (29,74 ms so với 14,14 ms) và checkpoint tăng từ 32,7 MB lên 139,2 MB.
+
+% 3.4.3
+\subsection{So sánh với SegFormer-B0}
+\label{subsec:c3_4_3}
+
+B2 rất gọn nhẹ (3,7 triệu tham số) và đạt mIoU-4 0,5415; MAIN \textbf{cao hơn B2 0,0110}, tập trung ở Class 4 (+0,031), Class 3 (+0,007) và Class 1 (+0,006), còn ở Class 2 hai mô hình bằng nhau. B1 chỉ dùng CNN đã vượt B2 ở Class 3, Class 4 nhưng thua rõ ở Class 2; MAIN kết hợp được cả hai điểm mạnh này. Khi so sánh cần lưu ý ba điểm: (1) B2 được huấn luyện 30 epoch, nhiều hơn MAIN 10 epoch, nhưng (2) B2 dùng quy trình huấn luyện trước (không EMA, một tốc độ học), trong khi MAIN được hưởng quy trình mới; và (3) B2 nhỏ hơn MAIN gần 10 lần về số tham số và nhanh hơn khoảng 2,4 lần. Vì vậy, mức chênh 0,011 nên được hiểu là MAIN \textit{nhỉnh hơn} B2 trên cùng tập kiểm thử, chưa đủ để khẳng định MAIN vượt trội rõ rệt.
+
+% 3.4.4
+\subsection{Đánh đổi giữa chất lượng và tốc độ}
+\label{subsec:c3_4_4}
+
+\Cref{fig:c3_tradeoff} cho thấy B2 có tỷ lệ chất lượng trên chi phí tốt nhất (3,7 triệu tham số, 80 ảnh mỗi giây). B1 nhanh gần bằng B2 nhưng thấp hơn B2 một chút. MAIN cho chất lượng cao nhất với khoảng 34 ảnh mỗi giây, vẫn trên ngưỡng 20 ảnh mỗi giây thường dùng cho kiểm tra gần thời gian thực. Khi tài nguyên rất hạn chế (thiết bị biên, CPU), B2 hoặc B1 phù hợp hơn; khi ưu tiên phát hiện lớp lỗi hiếm như Class 2, MAIN là lựa chọn tốt hơn.
+
+\insertfigure[width=0.8\linewidth]{figures/chapter3/c3_tradeoff.jpg}{Đánh đổi giữa chất lượng và tốc độ}{fig:c3_tradeoff}
+
+% 3.4.5
+\subsection{Vì sao giá trị mIoU tuyệt đối chưa cao}
+\label{subsec:c3_4_5}
+
+Giá trị mIoU-4 khoảng 0,54--0,57 của các mô hình có thể trông thấp nếu so với các bài toán phân đoạn ảnh thông thường. Mức này chủ yếu do đặc thù của bộ dữ liệu và cách đo, không phải do mô hình bị lỗi:
+\begin{itemize}
+    \item \textbf{Cách đo rất khắt khe:} mIoU-4 tính ở mức điểm ảnh, cộng dồn trên toàn tập và chỉ gồm bốn lớp lỗi, không tính nền. IoU cũng phạt nặng hơn Dice: cùng một kết quả, Macro Dice của MAIN là 0,7069 (0,7227 với TTA) trong khi mIoU-4 là 0,5525. Nếu tính cả lớp nền, mIoU-5 là 0,6392 và độ chính xác điểm ảnh là 98,6\%.
+    \item \textbf{Không so được trực tiếp với điểm bảng xếp hạng cuộc thi:} điểm khoảng 0,90 của các đội đứng đầu cuộc thi Severstal là Dice trung bình theo từng cặp ảnh và lớp, trong đó cặp không có lỗi mà dự đoán đúng là trống được tính 1 điểm. Vì khoảng một nửa số ảnh không có lỗi, chỉ số đó cao hơn nhiều so với Dice cộng dồn ở mức điểm ảnh dùng trong báo cáo này.
+    \item \textbf{Lớp lỗi nhỏ và hiếm:} Class 2 chỉ chiếm khoảng 0,013\% số điểm ảnh của tập kiểm thử (\cref{tab:c3_test_px}). Chỉ cần lệch vài nghìn điểm ảnh, IoU của lớp này đã thay đổi đáng kể, và hai lớp nhỏ Class 1, Class 2 kéo mIoU-4 xuống.
+    \item \textbf{Nhãn được vẽ thô và không đồng nhất:} như ở \cref{fig:c3_cmp_ec0e} và \cref{fig:c3_main_fp}, nhiều vùng lỗi được gán nhãn bằng đa giác bao rộng hoặc chia khối, trong khi một số vết rõ lại không được gán nhãn. Ngay cả dự đoán hợp lý về mặt thị giác cũng bị tính là sai, nên mức IoU tối đa có thể đạt được bị giới hạn.
+    \item \textbf{Ảnh bị thu nhỏ:} để vừa thời gian và bộ nhớ của Kaggle, ảnh gốc $256\times1600$ được thu nhỏ còn $256\times800$; các vết mảnh mất một nửa độ phân giải ngang.
+\end{itemize}
+
+% 3.4.6
+\subsection{Phân tích các trường hợp dự đoán sai}
+\label{subsec:c3_4_6}
+
+Notebook tự động chọn hai ảnh kiểm thử có nhiều điểm ảnh báo nhầm và bỏ sót nhất của MAIN. \Cref{fig:c3_main_fp,fig:c3_main_fn} trình bày hai ảnh này; hàng thứ tư là bản đồ sai số (xanh lá: dự đoán đúng, đỏ: báo nhầm, vàng: bỏ sót).
+
+\insertfigure[width=0.75\linewidth]{figures/chapter3/c3_main_fp_63cf275e8.jpg}{Ca báo nhầm nhiều nhất của MAIN}{fig:c3_main_fp}
+
+\insertfigure[width=0.75\linewidth]{figures/chapter3/c3_main_fn_5b66c8d1f.jpg}{Ca bỏ sót nhiều nhất của MAIN}{fig:c3_main_fn}
+
+\begin{itemize}
+    \item \textbf{Báo nhầm ở ảnh 63cf275e8 (\cref{fig:c3_main_fp}):} nhãn thật chia vùng Class 3 thành bốn khối đa giác cách nhau những dải hẹp, trong khi trên ảnh gốc các vệt tối phân bố gần như liên tục. MAIN khoanh thành một vùng liền, nên các dải hẹp giữa các khối và viền ngoài bị tính là báo nhầm (màu đỏ). Đây là sai lệch do cách vẽ nhãn hơn là lỗi nhận dạng.
+    \item \textbf{Bỏ sót ở ảnh 5b66c8d1f (\cref{fig:c3_main_fn}):} MAIN phát hiện đúng các vạch dọc mảnh, nhưng dải Class 3 nằm ngang ở nửa dưới ảnh được gán nhãn thành một hình chữ nhật lớn, còn mô hình chỉ khoanh các mảng có vệt tối rõ. Phần còn lại của hình chữ nhật bị tính là bỏ sót (màu vàng).
+    \item \textbf{Nhầm và bỏ sót ở lớp nhỏ:} như ở ảnh db4867ee8 (\cref{fig:c3_cmp_db48}), vết Class 2 nhỏ nằm sát vết Class 1 bị cả ba mô hình bỏ qua, và vạch Class 3 rất mảnh có thể bị MAIN bỏ sót. Đây là hệ quả trực tiếp của việc ảnh bị thu nhỏ và lớp Class 2 có rất ít mẫu huấn luyện.
+\end{itemize}
+
+% ------------------------------------------------------------------------------
+% 3.5
+\section{Triển khai ứng dụng minh họa}
+\label{sec:c3_5}
+
+% 3.5.1
+\subsection{Các chức năng đã xây dựng}
+\label{subsec:c3_5_1}
+
+Notebook của MAIN và B1 xuất mô hình tốt nhất thành file TorchScript (khoảng 147 MB với MAIN, 34 MB với B1) kèm file cấu hình JSON; B2 được xuất dưới dạng gói trọng số và dựng lại bằng mã nguồn SegFormer-B0. Phần lõi suy luận \texttt{predict.py} nạp mô hình, chạy trên CPU hoặc GPU, tiền xử lý giống lúc huấn luyện (\cref{alg:c2_infer}), có tùy chọn TTA, và xuất ảnh tô màu vùng lỗi cùng file JSON thống kê theo lớp.
+
+Trên nền đó, ứng dụng web Streamlit được xây dựng theo thiết kế ở \cref{sec:c2_6} (\cref{fig:c3_app_home}). Thanh điều khiển cho phép chọn mô hình MAIN, B1, B2 hoặc tải file \texttt{.pt} khác; tải ảnh hoặc chọn từ thư viện 21 ảnh mẫu Severstal có bộ lọc theo lớp; bật tắt TTA, khung vùng lỗi, ngưỡng lọc nhiễu và tỷ lệ milimét trên điểm ảnh. Thẻ \textit{Phân đoạn} hiển thị kết luận có hay không có khuyết tật, bốn chỉ số tóm tắt, ảnh gốc kèm nhãn gốc và ảnh kết quả, phần phóng to và bảng kích thước vùng lỗi, và cho xuất PNG, JSON, CSV. Thẻ \textit{So sánh mô hình} chạy mọi mô hình trên cùng một ảnh kèm thời gian xử lý; thẻ \textit{Hướng dẫn} giải thích cách dùng và ý nghĩa độ tin cậy.
+
+Vì ban tổ chức chỉ đánh số các lớp (\cref{sec:c2_2}), ứng dụng hiển thị mỗi lớp kèm một mô tả ngắn lấy từ đặc điểm hình thái ở \cref{tab:c2_lop}: Class 1 là \textit{vết chấm, giọt nhỏ}; Class 2 là \textit{vệt mảnh dọc}; Class 3 là \textit{vạch, vết xước}; Class 4 là \textit{mảng sần, bong tróc}. Đây là mô tả để người dùng dễ đọc kết quả, \textbf{không phải tên gọi chính thức} của bộ dữ liệu.
+
+\insertfigure[width=0.9\linewidth]{figures/chapter3/c3_app_0_home.jpg}{Giao diện ứng dụng web}{fig:c3_app_home}
+
+\subsubsection{Cắt, phóng to và đo kích thước vùng lỗi}
+\label{subsec:c3_5_zoom}
+Người kiểm tra chất lượng thường cần biết \textit{từng} vết lỗi nằm ở đâu và to bao nhiêu, nên sau khi có mask, ứng dụng (mã nguồn \texttt{measure.py}) tìm các vùng liên thông 8 hướng của mỗi lớp trên mask đã phóng về ảnh gốc, bỏ vùng nhỏ hơn 30 điểm ảnh (ngưỡng chỉnh được). Chiều dài, chiều rộng lấy theo cạnh dài, cạnh ngắn của hình chữ nhật xoay nhỏ nhất bao quanh vùng, nên vết xiên vẫn được đo đúng; ứng dụng ghi thêm diện tích, vị trí và hướng (\textit{dọc}, \textit{ngang} hoặc \textit{xiên/tròn} theo tỷ lệ 1,5 giữa hai cạnh khung bao). Độ tin cậy của vùng là trung bình xác suất softmax của lớp được dự đoán trên các điểm ảnh của vùng. Các vùng được sắp theo diện tích, đánh số và vẽ khung kèm nhãn kiểu YOLO, ví dụ \texttt{\#1 C1 97\%}; tối đa 12 vùng lớn nhất được cắt từ ảnh gốc (lề 30\%, tối thiểu $96\times96$ điểm ảnh), đặt cạnh bản cắt ảnh kết quả, phóng to và gắn thanh tỷ lệ.
+
+\textbf{Độ tin cậy không phải là xác suất dự đoán đúng.} Mạng học sâu huấn luyện bằng entropy chéo thường cho xác suất rất cao kể cả khi dự đoán sai: trên các ảnh chạy thử, hầu hết vùng lỗi có độ tin cậy từ 90\% đến 98\%, kể cả những vùng không có trong nhãn gốc. Độ tin cậy chỉ dùng để so sánh tương đối giữa các vùng trên cùng một ảnh; chất lượng thực của mô hình được đánh giá bằng mIoU và Dice ở \cref{sec:c3_3}. Kích thước được tính bằng \textbf{điểm ảnh} trên ảnh gốc $1600\times256$, vì bộ dữ liệu Severstal không công bố độ phân giải vật lý của camera (bao nhiêu milimét ứng với một điểm ảnh); khi triển khai với camera đã hiệu chuẩn, chỉ cần nhập tỷ lệ mm trên điểm ảnh để quy đổi.
+
+% 3.5.2
+\subsection{Kết quả chạy thử}
+\label{subsec:c3_5_2}
+
+Ứng dụng được chạy thử với mô hình MAIN trên máy tính cá nhân không có GPU hỗ trợ CUDA (CPU Intel Core i5-1135G7, RAM 24 GB) với ba ảnh đại diện cho ba tình huống (\cref{tab:c3_demo,fig:c3_app_c4}).
+
+\begin{table}[htbp]
+\centering
+\caption{Thời gian chạy thử trên CPU}
+\label{tab:c3_demo}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X r}
+    \toprule
+    \textbf{Ảnh} & \textbf{Nhãn thật} & \textbf{Kết quả ứng dụng} & \textbf{Thời gian} \\
+    \midrule
+    0030401a5 & Class 4 diện rộng & Phát hiện Class 4, 1 vùng lỗi, chiếm 16,89\% diện tích ảnh & 797 ms \\
+    0002cc93b & Class 1 (nhiều vết nhỏ) & Phát hiện Class 1, 6 vùng lỗi, chiếm 1,16\% diện tích ảnh & 751 ms \\
+    00031f466 & Không lỗi & Không phát hiện khuyết tật & 891 ms \\
+    \bottomrule
+\end{tabularx}
+
+\smallskip
+{\footnotesize Thời gian đo trên CPU, không TTA, sau khi mô hình đã được chạy nháp hai lần lúc nạp.}
+\end{table}
+
+\insertfigure[width=0.85\linewidth]{figures/chapter3/c3_app_1_0030401a5.jpg}{Kết quả ứng dụng trên ảnh 0030401a5}{fig:c3_app_c4}
+
+Ứng dụng nhận đúng loại lỗi ở cả ba ảnh: vùng Class 4 lớn được khoanh liền một khối sát với vùng lỗi thật (IoU trên ảnh 0,82), các vết Class 1 nhỏ được tách thành từng vùng riêng (IoU 0,51), và ảnh không lỗi không bị báo nhầm. Trên CPU, MAIN mất khoảng 0,75--0,9 giây mỗi ảnh $256\times1600$ (không TTA), trong khi B1 và B2 chỉ mất khoảng 0,3--0,35 giây (\cref{fig:c3_app_cmp}). Như vậy, ứng dụng chạy được trên máy tính văn phòng không cần GPU, phù hợp cho minh họa và kiểm tra ngoại tuyến; khi xử lý trực tuyến trên dây chuyền, mô hình nên chạy trên GPU như ở \cref{tab:c3_tocdo}.
+
+\insertfigure[width=0.65\linewidth]{figures/chapter3/c3_app_9_compare_db4867ee8.jpg}{So sánh mô hình trong ứng dụng}{fig:c3_app_cmp}
+
+Để minh họa chức năng ở \cref{subsec:c3_5_zoom}, MAIN (không TTA, ngưỡng 30 điểm ảnh) được chạy trên ảnh 008ef3d74 thuộc tập kiểm thử. Nhãn gốc của ảnh có cả Class 1 và Class 2, nằm trong dải bề mặt thép hẹp ở mép phải; phần còn lại của ảnh là vùng tối ngoài mép tấm thép. Ứng dụng phát hiện cả hai lớp, gồm 2 vùng lỗi chiếm 0,73\% diện tích ảnh (IoU trên ảnh 0,55). Hai vùng chỉ rộng vài chục điểm ảnh trên ảnh rộng 1600 điểm ảnh nên gần như không thấy được hình dạng trên ảnh kết quả; phần phóng to (\cref{fig:c3_app_008_zoom}) cắt riêng từng vùng, kèm độ tin cậy 96,4\% và 97,0\%. Số đo các vùng trên ba ảnh được tổng hợp trong \cref{tab:c3_kichthuoc}.
+
+\insertfigure[width=\linewidth]{figures/chapter3/c3_app_5_008ef3d74_zoom.jpg}{Phóng to vùng lỗi trên ảnh 008ef3d74}{fig:c3_app_008_zoom}
+
+\begin{table}[htbp]
+\centering
+\caption{Độ tin cậy và kích thước vùng lỗi}
+\label{tab:c3_kichthuoc}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrll}
+    \toprule
+    \textbf{Ảnh} & \textbf{Vùng, loại lỗi} & \textbf{Tin cậy (\%)} & \textbf{Dài} & \textbf{Rộng} & \textbf{Diện tích} & \textbf{Hướng} & \textbf{Vị trí $(x,y)$} \\
+    \midrule
+    008ef3d74 & \#1 Class 2 & 96,4 & 107 & 18 & 1.594 & dọc & (1478, 0) \\
+              & \#2 Class 1 & 97,0 & 74 & 23 & 1.404 & dọc & (1398, 184) \\
+    \midrule
+    0002cc93b & \#1 Class 1 & 97,2 & 50 & 26 & 1.086 & dọc & (308, 145) \\
+              & \#2 Class 1 & 96,3 & 39 & 32 & 934 & xiên/tròn & (300, 83) \\
+              & \#3 Class 1 & 96,4 & 44 & 27 & 904 & dọc & (332, 190) \\
+              & \#4 Class 1 & 90,8 & 50 & 16 & 686 & dọc & (126, 23) \\
+              & \#5 Class 1 & 95,6 & 34 & 22 & 626 & dọc & (348, 58) \\
+              & \#6 Class 1 & 96,2 & 28 & 22 & 524 & xiên/tròn & (108, 159) \\
+    \midrule
+    0030401a5 & \#1 Class 4 & 98,5 & 466 & 254 & 69.184 & ngang & (852, 1) \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+Các số đo phản ánh đúng đặc điểm hình thái của từng lớp đã phân tích ở \cref{tab:c2_lop}:
+\begin{itemize}
+    \item \textbf{Class 2 là vệt mảnh và dài:} vùng \#1 trên ảnh 008ef3d74 dài 107 điểm ảnh nhưng chỉ rộng 18 điểm ảnh, tỷ lệ dài trên rộng khoảng 6:1, chạy dọc từ mép trên ảnh xuống. Trên ảnh gốc phóng to, vệt này rất mờ, chỉ hơi sáng hơn nền; đây là lý do Class 2 khó phát hiện và nhạy với việc thu nhỏ chiều rộng ảnh (\cref{subsec:c2_3_3}).
+    \item \textbf{Class 1 là vết nhỏ, ngắn:} vùng \#2 trên ảnh 008ef3d74 dài 74 và rộng 23 điểm ảnh, có hình giọt kéo dài; sáu vùng Class 1 trên ảnh 0002cc93b chỉ dài 28 đến 50 điểm ảnh, rộng 16 đến 32 điểm ảnh, diện tích dưới 1.100 điểm ảnh mỗi vùng. Mô hình thường khoanh mỗi vết rộng hơn phần vết nhìn thấy được, một phần do mask được dự đoán ở độ phân giải $256\times800$ rồi phóng về ảnh gốc.
+    \item \textbf{Class 4 là mảng lớn:} vùng duy nhất trên ảnh 0030401a5 dài 466 và rộng 254 điểm ảnh, tức trải hết chiều cao ảnh, diện tích gấp khoảng 60 đến 130 lần một vết Class 1 trên ảnh 0002cc93b. Với lỗi lớn như vậy, phần phóng to gần như không cần thiết; chức năng phóng to hữu ích nhất cho Class 1 và Class 2.
+\end{itemize}
+
+Cần lưu ý rằng các số đo trên là kích thước của vùng \textit{mô hình dự đoán}, không phải của vết lỗi thật: khi mô hình khoanh rộng hơn vết thật hoặc gộp hai vết gần nhau thành một vùng, chiều dài và diện tích đo được sẽ lớn hơn thực tế. Với IoU khoảng 0,43 đến 0,49 ở Class 1 và Class 2 (\cref{tab:c3_theolop}), số đo của các lỗi nhỏ nên được dùng để khoanh vùng và sắp xếp mức độ ưu tiên kiểm tra, chưa đủ tin cậy để thay thế phép đo trực tiếp trên tấm thép.
+
+% ------------------------------------------------------------------------------
+% 3.6
+\section{Đánh giá ưu điểm và hạn chế}
+\label{sec:c3_6}
+
+% 3.6.1
+\subsection{Ưu điểm}
+\label{subsec:c3_6_1}
+
+\begin{itemize}
+    \item \textbf{Chất lượng cao nhất trong ba mô hình trên tập kiểm thử:} MAIN đạt mIoU-4 0,5525 và Macro Dice 0,7069 (0,5707 và 0,7227 khi dùng TTA), dẫn đầu cả Precision và Recall trung bình.
+    \item \textbf{Cải thiện rõ ở lớp lỗi hiếm:} IoU Class 2 tăng từ 0,4307 (B1) lên 0,4877 nhờ giảm báo nhầm, trong khi vẫn giữ chất lượng của YOLO11s ở lớp lỗi lớn.
+    \item \textbf{Tốc độ gần thời gian thực:} khoảng 34 ảnh mỗi giây trên GPU T4 dù chạy hai backbone song song.
+    \item \textbf{Quy trình chặt chẽ, tái lập được:} cùng một cách chia dữ liệu được kiểm tra bằng mã băm, tập kiểm thử chỉ dùng một lần, chỉ số cộng dồn toàn tập theo cùng mã nguồn; huấn luyện tiếp từ checkpoint không làm thay đổi kết quả.
+    \item \textbf{Sẵn sàng triển khai:} mô hình TorchScript tự chứa, chạy được trên CPU, đã tích hợp vào ứng dụng web có so sánh mô hình, đo kích thước và phóng to từng vùng lỗi.
+\end{itemize}
+
+% 3.6.2
+\subsection{Hạn chế}
+\label{subsec:c3_6_2}
+
+\begin{itemize}
+    \item \textbf{Mức cải thiện còn nhỏ:} MAIN chỉ hơn B1 0,015 và hơn B2 0,011 mIoU-4; \textbf{trên tập kiểm định, MAIN còn thấp hơn B1 và B2} khoảng 0,005--0,008. Với một lần chạy duy nhất, chưa thể khẳng định mức chênh này ổn định.
+    \item \textbf{Chất lượng ở lỗi nhỏ còn thấp:} IoU của Class 1 và Class 2 vẫn dưới 0,5 ở mọi mô hình; nhiều vết nhỏ bị bỏ sót hoặc khoanh lệch.
+    \item \textbf{Chưa tách riêng đóng góp của từng thành phần:} so sánh MAIN với B1 chỉ cho biết đóng góp chung của nhánh Swin và khối SE.
+    \item \textbf{Ảnh bị thu nhỏ chiều ngang:} mọi mô hình làm việc ở $256\times800$, mất một nửa độ phân giải ngang so với ảnh gốc.
+    \item \textbf{Mô hình đề xuất nặng hơn:} hơn 36 triệu tham số, chậm hơn B1 khoảng 2,1 lần và chậm hơn B2 khoảng 2,4 lần.
+    \item \textbf{Chỉ đánh giá trên một bộ dữ liệu:} chưa kiểm chứng trên ảnh từ dây chuyền hoặc camera khác.
+\end{itemize}
+
+% 3.6.3
+\subsection{Nguyên nhân của các hạn chế}
+\label{subsec:c3_6_3}
+
+Các hạn chế trên xuất phát từ ba nhóm nguyên nhân. Về \textbf{dữ liệu}, Class 2 chỉ có 173 ảnh huấn luyện và nhãn của bộ Severstal được vẽ thô theo đa giác, có chỗ chia khối, có chỗ bỏ sót các vết rõ (\cref{subsec:c3_4_5}), làm giới hạn mức IoU có thể đạt được. Về \textbf{tài nguyên tính toán}, giới hạn khoảng 12 giờ mỗi phiên, 30 giờ GPU mỗi tuần và khoảng 31 GB RAM của máy Kaggle buộc phải thu nhỏ ảnh xuống $256\times800$, chỉ huấn luyện 20 epoch, chia việc huấn luyện thành nhiều phiên, và chưa chạy được nhiều seed. Về \textbf{mô hình}, việc ghép thêm nhánh Swin-Tiny làm tăng mạnh số tham số trong khi tập huấn luyện chỉ có 8.798 ảnh, nên lợi ích của nhánh Swin chỉ thể hiện rõ ở lớp hiếm, còn ở các lớp lỗi lớn thì backbone CNN đã gần đạt giới hạn mà nhãn cho phép.
+
+% ------------------------------------------------------------------------------
+% 3.7
+\section{Hướng phát triển}
+\label{sec:c3_7}
+
+Từ các hạn chế đã nêu ở \cref{sec:c3_6}, đề tài có thể được phát triển theo các hướng sau:
+\begin{itemize}
+    \item \textbf{Thí nghiệm loại bỏ từng thành phần:} huấn luyện thêm biến thể của MAIN không có khối SE để tách riêng đóng góp của khối SE và của nhánh Swin.
+    \item \textbf{Đánh giá độ ổn định:} huấn luyện mỗi mô hình với nhiều seed khác nhau và báo cáo trung bình, độ lệch chuẩn; huấn luyện lại B2 bằng quy trình mới với cùng số epoch để so sánh hoàn toàn cân bằng.
+    \item \textbf{Tăng độ phân giải xử lý:} huấn luyện hoặc suy luận theo cửa sổ trượt trên ảnh gốc $256\times1600$ để giữ chi tiết của lỗi nhỏ; tùy chọn suy luận theo ô đã được chuẩn bị sẵn trong mã nguồn.
+    \item \textbf{Tiền huấn luyện tự giám sát trên ảnh thép:} tiếp tục huấn luyện nhánh Swin-Tiny bằng phương pháp che ảnh như SimMIM trên toàn bộ ảnh Severstal, kể cả ảnh không có nhãn, trước khi tinh chỉnh có nhãn, nhằm giảm khoảng cách giữa ảnh ImageNet và ảnh bề mặt thép.
+    \item \textbf{Cải thiện lớp hiếm:} thử các hàm mất mát tập trung vào mẫu khó như Focal Loss hoặc Lovász, lấy mẫu tăng cường cho ảnh có Class 1, Class 2, chọn ngưỡng quyết định riêng cho từng lớp, hoặc hậu xử lý loại bỏ vùng dự đoán quá nhỏ.
+    \item \textbf{Giảm chi phí tính toán:} thay Swin-Tiny bằng backbone Transformer nhẹ hơn, chưng cất tri thức từ MAIN sang mô hình nhỏ, xuất sang ONNX hoặc TensorRT với độ chính xác 16 bit để tăng tốc trên thiết bị biên.
+    \item \textbf{Đo kích thước thực:} hiệu chuẩn camera trên dây chuyền để quy đổi chiều dài, chiều rộng vùng lỗi từ điểm ảnh sang milimét.
+    \item \textbf{Mở rộng dữ liệu và ứng dụng:} thử nghiệm trên các bộ dữ liệu bề mặt khác như NEU-DET \cite{he2020neudet} hoặc MVTec AD \cite{bergmann2019mvtec}, và tích hợp ứng dụng với luồng camera trực tiếp.
+\end{itemize}
